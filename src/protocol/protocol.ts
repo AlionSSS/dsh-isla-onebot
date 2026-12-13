@@ -369,6 +369,16 @@ export function mentionIdOf(value: unknown): string | undefined {
   return id
 }
 
+/**
+ * An id that can be written into a real `at` segment. A QQ OneBot implementation
+ * only accepts a numeric `qq` and rejects the whole send for anything else, so a
+ * model-written `[at:昵称]` must stay plain text instead of taking down the reply.
+ */
+export function qqMentionIdOf(value: unknown): string | undefined {
+  const id = mentionIdOf(value)
+  return id !== undefined && /^\d+$/.test(id) ? id : undefined
+}
+
 const INLINE_AT_PATTERN = /\[at:([^\]\n]*)\]/g
 const NO_SPACE_AFTER_AT_PATTERN = /^[\s,，.。!！?？;；:：、)）\]】」』~…]/u
 
@@ -386,7 +396,7 @@ function appendInlineMentionText(
   let pendingSpace = false
   INLINE_AT_PATTERN.lastIndex = 0
   for (const match of text.matchAll(INLINE_AT_PATTERN)) {
-    const qq = mentionIdOf(match[1])
+    const qq = qqMentionIdOf(match[1])
     if (qq === undefined || qq === selfId) continue
     const index = match.index ?? offset
     const before = text.slice(offset, index)

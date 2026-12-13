@@ -183,18 +183,18 @@ await test("sessionContext is lazily fetched on first user message, cached acros
   // A group session names the group; a gateway that sends no group_name falls
   // back to the bare id instead of rendering an empty name.
   await sendGroupMsg(4, " group hello", { groupId: 8, groupName: "摸鱼研究所" })
-  assert.match(capturedBriefing[3], /the group "摸鱼研究所" \(id 8\)/)
+  assert.match(capturedBriefing[3], /the group chat "摸鱼研究所" \(id 8\)/)
 
   await sendGroupMsg(5, " group hello again", { groupId: 9 })
-  assert.match(capturedBriefing[4], /^You are in group 9, shared by every member/)
+  assert.match(capturedBriefing[4], /^You are in group chat 9, shared by every member/)
 
   // A rename is picked up on the next turn of the same group conversation.
   await sendGroupMsg(6, " group renamed", { groupId: 8, groupName: "摸鱼研究所（改名）" })
-  assert.match(capturedBriefing[5], /the group "摸鱼研究所（改名）" \(id 8\)/)
+  assert.match(capturedBriefing[5], /the group chat "摸鱼研究所（改名）" \(id 8\)/)
 
   // A message that omits the name keeps the one already known.
   await sendGroupMsg(7, " group unnamed", { groupId: 8 })
-  assert.match(capturedBriefing[6], /the group "摸鱼研究所（改名）" \(id 8\)/)
+  assert.match(capturedBriefing[6], /the group chat "摸鱼研究所（改名）" \(id 8\)/)
 })
 
 await test("a conversation borrowed from the DSH surface gets the OneBot prompt", async (t) => {

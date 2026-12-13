@@ -193,13 +193,23 @@ await test("mentions become at segments only in groups, after the quote", () => 
   )
   // Inline [at:ID] markers stay in place in group messages with readable spacing.
   assert.deepEqual(
-    replySegments(groupEvent, { text: "好 [at:user-10001] 你看", images: [] }, true),
+    replySegments(groupEvent, { text: "好 [at:10001] 你看", images: [] }, true),
     [
       { type: "reply", data: { id: "1" } },
       { type: "text", data: { text: "好 " } },
-      { type: "at", data: { qq: "user-10001" } },
+      { type: "at", data: { qq: "10001" } },
       { type: "text", data: { text: " 你看" } }
     ]
+  )
+  // A nickname is not a sendable at id: the marker stays plain text, so the
+  // rest of the reply still reaches the group instead of failing the whole send.
+  assert.deepEqual(
+    replySegments(
+      groupEvent,
+      { text: "就发一条单独的 [at:幽幽子] /今日猪猪 就行", images: [] },
+      false
+    ),
+    [{ type: "text", data: { text: "就发一条单独的 [at:幽幽子] /今日猪猪 就行" } }]
   )
   assert.deepEqual(
     replySegments(groupEvent, { text: "你问[at:7]吧！[at:8][at:9]快看", images: [] }, false),

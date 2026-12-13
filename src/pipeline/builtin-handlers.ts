@@ -15,6 +15,7 @@ import {
   mentionIdOf,
   messageContent,
   messageText,
+  qqMentionIdOf,
   replySegments,
   replyTriggered,
   segmentedReplyParts,
@@ -124,23 +125,35 @@ function mentionIds(raw: unknown, selfId?: string): string[] {
 function normalizeGroupMentions(
   text: string,
   options: { readonly allow: boolean; readonly selfId: string; remaining: number }
-): { text: string; remaining: number } {
+): { text: string; remaining: number; plain: number } {
   let remaining = options.remaining
+  let plain = 0
   let stripped = false
-  const normalized = text.replace(/\[at:([^\]\n]*)\]/g, (_, raw: string) => {
+  const normalized = text.replace(/\[at:([^\]\n]*)\]/g, (marker, raw: string) => {
+    const token = mentionIdOf(raw)
+    if (token === undefined || token === options.selfId) {
+      stripped = true
+      return ""
+    }
+    const id = qqMentionIdOf(token)
+    // A nickname or any other non-numeric token is ordinary text, not a mention:
+    // keep it as written, because an `at` segment with a non-numeric qq makes the
+    // implementation reject the whole send.
+    if (id === undefined) {
+      plain += 1
+      return marker
+    }
     if (options.allow && remaining > 0) {
-      const id = mentionIdOf(raw)
-      if (id !== undefined && id !== options.selfId) {
-        remaining -= 1
-        return `[at:${id}]`
-      }
+      remaining -= 1
+      return `[at:${id}]`
     }
     stripped = true
     return ""
   })
   return {
     text: stripped ? normalized.replace(/[ \t]{2,}/g, " ") : normalized,
-    remaining
+    remaining,
+    plain
   }
 }
 
@@ -449,6 +462,7 @@ export function createReplyFormatHandler(deps: BuiltinHandlerDeps): OutboundHand
       const selfId = String(ctx.event.self_id)
       const mentions = mentionIds(payload.mentions, group ? selfId : undefined)
       let remaining = Math.max(0, REPLY_MAX_MENTIONS - mentions.length)
+      let plainMarks = 0
       const formatGroupText = (raw: string, consumeBudget: boolean): string => {
         if (!group) return raw
         const result = normalizeGroupMentions(raw, {
@@ -457,6 +471,7 @@ export function createReplyFormatHandler(deps: BuiltinHandlerDeps): OutboundHand
           remaining: consumeBudget ? remaining : 0
         })
         if (consumeBudget) remaining = result.remaining
+        plainMarks += result.plain
         return result.text
       }
       let customParts: string[] | undefined
@@ -483,6 +498,11 @@ export function createReplyFormatHandler(deps: BuiltinHandlerDeps): OutboundHand
           : payload.text === undefined
             ? undefined
             : segmentedReplyParts(payload.text, config)
+      if (plainMarks > 0) {
+        deps.trace(
+          `turn ${describeChat(ctx.event)}: kept ${plainMarks} non-numeric at marker(s) as plain text (a mention needs a numeric user id)`
+        )
+      }
       await next()
     }
   }

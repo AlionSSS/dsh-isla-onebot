@@ -585,13 +585,20 @@ await test("DSH settings update reconnects transport and an existing session res
       assert.deepEqual(request.params.message, expected)
       reply(request, ok(messageId))
     }
-    replyText = "好 [at:user-10001] 你看"
+    replyText = "好 [at:10001] 你看"
     try {
       await turn(811, [
         { type: "reply", data: { id: "811" } },
         { type: "text", data: { text: "好 " } },
-        { type: "at", data: { qq: "user-10001" } },
+        { type: "at", data: { qq: "10001" } },
         { type: "text", data: { text: " 你看" } }
+      ])
+      // A nickname is not a sendable at id: it stays text and the reply still
+      // goes out, instead of the whole send_group_msg being rejected.
+      replyText = "就发一条单独的 [at:幽幽子] /今日猪猪 就行"
+      await turn(817, [
+        { type: "reply", data: { id: "817" } },
+        { type: "text", data: { text: "就发一条单独的 [at:幽幽子] /今日猪猪 就行" } }
       ])
       // Invalid / self markers and markers beyond the 5-mention cap are stripped.
       replyText = "先叫 [at:42] [at:all] [at:1] [at:2] [at:3] [at:4] [at:5] [at:6]"
@@ -614,7 +621,7 @@ await test("DSH settings update reconnects transport and an existing session res
         segmentedReplyMinInterval: 0,
         segmentedReplyMaxInterval: 0
       })
-      replyText = "第一段 [at:user-10001] 你看。\n\n[at:user-10002] 第二段！"
+      replyText = "第一段 [at:10001] 你看。\n\n[at:10002] 第二段！"
       const firstFrame = new Promise((resolve) =>
         newSocket.once("message", (raw) => resolve(JSON.parse(raw.toString())))
       )
@@ -636,7 +643,7 @@ await test("DSH settings update reconnects transport and an existing session res
       assert.deepEqual(first.params.message, [
         { type: "reply", data: { id: "815" } },
         { type: "text", data: { text: "第一段 " } },
-        { type: "at", data: { qq: "user-10001" } },
+        { type: "at", data: { qq: "10001" } },
         { type: "text", data: { text: " 你看。" } }
       ])
       const secondFrame = new Promise((resolve) =>
@@ -645,7 +652,7 @@ await test("DSH settings update reconnects transport and an existing session res
       reply(first, ok(815))
       const second = await secondFrame
       assert.deepEqual(second.params.message, [
-        { type: "at", data: { qq: "user-10002" } },
+        { type: "at", data: { qq: "10002" } },
         { type: "text", data: { text: " 第二段！" } }
       ])
       reply(second, ok(816))
@@ -655,14 +662,14 @@ await test("DSH settings update reconnects transport and an existing session res
         segmentedReplyMaxInterval: 3500
       })
       // A private reply is left untouched: the marker is only parsed in groups.
-      replyText = "a [at:user-10001] b"
+      replyText = "a [at:10001] b"
       const direct = await nextReply(813)
       assert.deepEqual(direct.params.message, [
-        { type: "text", data: { text: "a [at:user-10001] b" } }
+        { type: "text", data: { text: "a [at:10001] b" } }
       ])
       reply(direct, ok(813))
       await ctx.settings.update("custom-onebot", { modelMentions: false })
-      replyText = "好 [at:user-10001] 你看"
+      replyText = "好 [at:10001] 你看"
       await turn(812, [
         { type: "reply", data: { id: "812" } },
         { type: "text", data: { text: "好 你看" } }
