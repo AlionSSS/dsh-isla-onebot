@@ -372,15 +372,22 @@ export function mentionIdOf(value: unknown): string | undefined {
 /**
  * An id that can be written into a real `at` segment. A QQ OneBot implementation
  * only accepts a numeric `qq` and rejects the whole send for anything else, so a
- * model-written `[at:昵称]` must stay plain text instead of taking down the reply.
+ * model-written `[mention:昵称]` must stay plain text instead of taking down the reply.
  */
 export function qqMentionIdOf(value: unknown): string | undefined {
   const id = mentionIdOf(value)
   return id !== undefined && /^\d+$/.test(id) ? id : undefined
 }
 
-const INLINE_AT_PATTERN = /\[at:([^\]\n]*)\]/g
-const NO_SPACE_AFTER_AT_PATTERN = /^[\s,，.。!！?？;；:：、)）\]】」』~…]/u
+/**
+ * The inline mention marker, identical in both directions: an inbound `at`
+ * segment renders as `[mention:ID]`, and a reply writes `[mention:ID]` to place a
+ * real mention. One token everywhere, so the model reads the same marker in a
+ * quote that it writes itself. The retired `[at:ID]` spelling is not parsed: it
+ * stays literal text and never pings anyone.
+ */
+const INLINE_MENTION_PATTERN = /\[mention:([^\]\n]*)\]/g
+const NO_SPACE_AFTER_MENTION_PATTERN = /^[\s,，.。!！?？;；:：、)）\]】」』~…]/u
 
 function appendInlineMentionText(
   segments: OneBotSegment[],
@@ -394,15 +401,15 @@ function appendInlineMentionText(
   }
   let offset = 0
   let pendingSpace = false
-  INLINE_AT_PATTERN.lastIndex = 0
-  for (const match of text.matchAll(INLINE_AT_PATTERN)) {
+  INLINE_MENTION_PATTERN.lastIndex = 0
+  for (const match of text.matchAll(INLINE_MENTION_PATTERN)) {
     const qq = qqMentionIdOf(match[1])
     if (qq === undefined || qq === selfId) continue
     const index = match.index ?? offset
     const before = text.slice(offset, index)
     if (before !== '') {
       const piece =
-        pendingSpace && !NO_SPACE_AFTER_AT_PATTERN.test(before) ? ` ${before}` : before
+        pendingSpace && !NO_SPACE_AFTER_MENTION_PATTERN.test(before) ? ` ${before}` : before
       segments.push({ type: 'text', data: { text: piece } })
     } else if (pendingSpace || segments[segments.length - 1]?.type === 'at') {
       // Two adjacent mention pills need a space between them to stay readable.
@@ -414,7 +421,7 @@ function appendInlineMentionText(
   }
   const tail = text.slice(offset)
   if (tail !== '') {
-    const piece = pendingSpace && !NO_SPACE_AFTER_AT_PATTERN.test(tail) ? ` ${tail}` : tail
+    const piece = pendingSpace && !NO_SPACE_AFTER_MENTION_PATTERN.test(tail) ? ` ${tail}` : tail
     segments.push({ type: 'text', data: { text: piece } })
   }
 }
@@ -485,12 +492,12 @@ export function segmentedReplyParts(
   } catch {
     return undefined
   }
-  // Protect inline `[at:...]` markers so punctuation or `~` inside a user id
+  // Protect inline `[mention:...]` markers so punctuation or `~` inside a user id
   // never causes a mention tag to be split across two messages.
   const markers: string[] = []
   let sentinel = '\uE000'
   while (text.includes(sentinel)) sentinel += '\uE000'
-  const masked = text.replace(INLINE_AT_PATTERN, (marker) => {
+  const masked = text.replace(INLINE_MENTION_PATTERN, (marker) => {
     const index = markers.length
     markers.push(marker)
     return `${sentinel}AT${index}${sentinel}`

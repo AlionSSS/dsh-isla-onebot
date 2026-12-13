@@ -562,7 +562,7 @@ await test("DSH settings update reconnects transport and an existing session res
     }
   })
 
-  await t.test("the model may choose inline mentions with [at:ID] markers", async () => {
+  await t.test("the model may choose inline mentions with [mention:ID] markers", async () => {
     const turn = async (messageId, expected) => {
       const frame = new Promise((resolve) =>
         newSocket.once("message", (raw) => resolve(JSON.parse(raw.toString())))
@@ -585,7 +585,7 @@ await test("DSH settings update reconnects transport and an existing session res
       assert.deepEqual(request.params.message, expected)
       reply(request, ok(messageId))
     }
-    replyText = "好 [at:10001] 你看"
+    replyText = "好 [mention:10001] 你看"
     try {
       await turn(811, [
         { type: "reply", data: { id: "811" } },
@@ -595,13 +595,13 @@ await test("DSH settings update reconnects transport and an existing session res
       ])
       // A nickname is not a sendable at id: it stays text and the reply still
       // goes out, instead of the whole send_group_msg being rejected.
-      replyText = "就发一条单独的 [at:幽幽子] /今日猪猪 就行"
+      replyText = "就发一条单独的 [mention:幽幽子] /今日猪猪 就行"
       await turn(817, [
         { type: "reply", data: { id: "817" } },
-        { type: "text", data: { text: "就发一条单独的 [at:幽幽子] /今日猪猪 就行" } }
+        { type: "text", data: { text: "就发一条单独的 [mention:幽幽子] /今日猪猪 就行" } }
       ])
       // Invalid / self markers and markers beyond the 5-mention cap are stripped.
-      replyText = "先叫 [at:42] [at:all] [at:1] [at:2] [at:3] [at:4] [at:5] [at:6]"
+      replyText = "先叫 [mention:42] [mention:all] [mention:1] [mention:2] [mention:3] [mention:4] [mention:5] [mention:6]"
       await turn(814, [
         { type: "reply", data: { id: "814" } },
         { type: "text", data: { text: "先叫 " } },
@@ -615,13 +615,19 @@ await test("DSH settings update reconnects transport and an existing session res
         { type: "text", data: { text: " " } },
         { type: "at", data: { qq: "5" } }
       ])
-      // Segmented replies preserve inline [at:ID] in whichever segment wrote them.
+      // The retired [at:ID] spelling is not parsed: it goes out as literal text.
+      replyText = "旧写法 [at:10003] 也行"
+      await turn(818, [
+        { type: "reply", data: { id: "818" } },
+        { type: "text", data: { text: "旧写法 [at:10003] 也行" } }
+      ])
+      // Segmented replies preserve inline [mention:ID] in whichever segment wrote them.
       await ctx.settings.update("custom-onebot", {
         segmentedReply: true,
         segmentedReplyMinInterval: 0,
         segmentedReplyMaxInterval: 0
       })
-      replyText = "第一段 [at:10001] 你看。\n\n[at:10002] 第二段！"
+      replyText = "第一段 [mention:10001] 你看。\n\n[mention:10002] 第二段！"
       const firstFrame = new Promise((resolve) =>
         newSocket.once("message", (raw) => resolve(JSON.parse(raw.toString())))
       )
@@ -662,14 +668,14 @@ await test("DSH settings update reconnects transport and an existing session res
         segmentedReplyMaxInterval: 3500
       })
       // A private reply is left untouched: the marker is only parsed in groups.
-      replyText = "a [at:10001] b"
+      replyText = "a [mention:10001] b"
       const direct = await nextReply(813)
       assert.deepEqual(direct.params.message, [
-        { type: "text", data: { text: "a [at:10001] b" } }
+        { type: "text", data: { text: "a [mention:10001] b" } }
       ])
       reply(direct, ok(813))
       await ctx.settings.update("custom-onebot", { modelMentions: false })
-      replyText = "好 [at:10001] 你看"
+      replyText = "好 [mention:10001] 你看"
       await turn(812, [
         { type: "reply", data: { id: "812" } },
         { type: "text", data: { text: "好 你看" } }

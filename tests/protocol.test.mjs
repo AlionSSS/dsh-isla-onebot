@@ -191,9 +191,9 @@ await test("mentions become at segments only in groups, after the quote", () => 
     replySegments(privateChat("hi"), { text: "ok", images: [], mentions: ["7"] }, true),
     [{ type: "text", data: { text: "ok" } }]
   )
-  // Inline [at:ID] markers stay in place in group messages with readable spacing.
+  // Inline [mention:ID] markers stay in place in group messages with readable spacing.
   assert.deepEqual(
-    replySegments(groupEvent, { text: "好 [at:10001] 你看", images: [] }, true),
+    replySegments(groupEvent, { text: "好 [mention:10001] 你看", images: [] }, true),
     [
       { type: "reply", data: { id: "1" } },
       { type: "text", data: { text: "好 " } },
@@ -201,18 +201,22 @@ await test("mentions become at segments only in groups, after the quote", () => 
       { type: "text", data: { text: " 你看" } }
     ]
   )
+  // The retired [at:ID] spelling is not parsed: it stays literal text.
+  assert.deepEqual(replySegments(groupEvent, { text: "旧写法 [at:10001] 也行", images: [] }, false), [
+    { type: "text", data: { text: "旧写法 [at:10001] 也行" } }
+  ])
   // A nickname is not a sendable at id: the marker stays plain text, so the
   // rest of the reply still reaches the group instead of failing the whole send.
   assert.deepEqual(
     replySegments(
       groupEvent,
-      { text: "就发一条单独的 [at:幽幽子] /今日猪猪 就行", images: [] },
+      { text: "就发一条单独的 [mention:幽幽子] /今日猪猪 就行", images: [] },
       false
     ),
-    [{ type: "text", data: { text: "就发一条单独的 [at:幽幽子] /今日猪猪 就行" } }]
+    [{ type: "text", data: { text: "就发一条单独的 [mention:幽幽子] /今日猪猪 就行" } }]
   )
   assert.deepEqual(
-    replySegments(groupEvent, { text: "你问[at:7]吧！[at:8][at:9]快看", images: [] }, false),
+    replySegments(groupEvent, { text: "你问[mention:7]吧！[mention:8][mention:9]快看", images: [] }, false),
     [
       { type: "text", data: { text: "你问" } },
       { type: "at", data: { qq: "7" } },
@@ -224,7 +228,7 @@ await test("mentions become at segments only in groups, after the quote", () => 
     ]
   )
   assert.deepEqual(
-    replySegments(groupEvent, { text: "快出来[at:7]！", images: [] }, false),
+    replySegments(groupEvent, { text: "快出来[mention:7]！", images: [] }, false),
     [
       { type: "text", data: { text: "快出来" } },
       { type: "at", data: { qq: "7" } },
@@ -232,21 +236,26 @@ await test("mentions become at segments only in groups, after the quote", () => 
     ]
   )
   assert.deepEqual(
-    replySegments(groupEvent, { text: "[at:7]", images: [] }, false),
+    replySegments(groupEvent, { text: "[mention:7]", images: [] }, false),
     [{ type: "at", data: { qq: "7" } }]
   )
+  // The bot itself is never re-mentioned, so a quoted [mention:self] stays inert.
   assert.deepEqual(
-    replySegments(privateChat("hi"), { text: "a [at:7] b", images: [] }, false),
-    [{ type: "text", data: { text: "a [at:7] b" } }]
+    replySegments(groupEvent, { text: "[mention:self]", images: [] }, false),
+    [{ type: "text", data: { text: "[mention:self]" } }]
+  )
+  assert.deepEqual(
+    replySegments(privateChat("hi"), { text: "a [mention:7] b", images: [] }, false),
+    [{ type: "text", data: { text: "a [mention:7] b" } }]
   )
   assert.deepEqual(
     replySegments(
       groupEvent,
-      { text: "好 [at:7] 你看", images: [] },
+      { text: "好 [mention:7] 你看", images: [] },
       false,
       { inlineMentions: false }
     ),
-    [{ type: "text", data: { text: "好 [at:7] 你看" } }]
+    [{ type: "text", data: { text: "好 [mention:7] 你看" } }]
   )
 })
 
@@ -318,9 +327,9 @@ await test("segmented replies split the final text at punctuation", () => {
       "那主人趁热吃"
     ]
   )
-  // Inline [at:...] tokens are kept intact across segmented parts even when an id contains `~`.
+  // Inline mention tokens are kept intact across segmented parts even when an id contains `~`.
   assert.deepEqual(
-    segmentedReplyParts("第一句[at:user~1]。\n\n[at:user-2] 猪萝包~", config),
-    ["第一句[at:user~1]。", "[at:user-2] 猪萝包~"]
+    segmentedReplyParts("第一句[mention:user~1]。\n\n[mention:user-2] 猪萝包~", config),
+    ["第一句[mention:user~1]。", "[mention:user-2] 猪萝包~"]
   )
 })

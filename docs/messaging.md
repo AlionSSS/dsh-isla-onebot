@@ -58,6 +58,8 @@
 
 取回失败只记日志，正文退回 `[reply:<id>]` 标记。
 
+被引用消息里的 @ 会用与出站相同的 `[mention:ID]` 渲染（`all` 是 `[mention:all]`，@ 机器人自身是 `[mention:self]`），因此模型在引用里读到的标记和它自己该写的标记一致。
+
 每条进入 Agent 的消息后都会附一条 `system_reminder`，包含当前日期时间（CST）与星期，让机器人能推理时间。群聊另带发送者 ID 与昵称——同群多人共用一个会话，每条消息都得说清是谁说的；私聊只有对方一个人，身份已经写在系统提示词的频道说明里（对方昵称与用户 ID），所以 reminder 不再重复。
 
 ## 回复与分段
@@ -66,10 +68,10 @@
 
 - 群聊是否引用入站消息由 `quoteReplies` 统一控制，私聊始终不引用，且都不依赖工具调用。
 - `mentionReplies` 开启后，群聊回复会在引用段之后、正文之前 @ 触发它的成员；私聊始终不 @。@ 段的 ID 由 OneBot 实现决定，`all`、空值与机器人自己会被丢弃。
-- `modelMentions` 开启后（默认开启），群聊正文里的 `[at:数字用户ID]` 会在原位置转成真正的 @（支持句中或任意分段内联）；关闭后标记会被移除，不会产生 @。私聊不解析，标记保持原样。这里只做格式校验（非空 ID、无空白或控制字符、前缀 @ 与内联 @ 合计最多 5 个、拒绝 `all` 和机器人自己），不校验账号是否存在或是否在群。OneBot 的 `at` 段要求数字 `qq`，因此昵称等非数字标记不会被当作 @，按普通文本原样保留——否则整条 `send_group_msg` 会被实现拒绝、回复丢失。
-- 宿主插件可通过 `onebotPipeline.useOutbound`（`stage: "transform"`）改写文本、追加图片、增减 `payload.mentions` 或调整引用；`[at:ID]` 在 `format` 阶段校验/清理并在 `deliver` 阶段内联展开。控制面命令回执不走此出站链。
+- `modelMentions` 开启后（默认开启），群聊正文里的 `[mention:数字用户ID]` 会在原位置转成真正的 @（支持句中或任意分段内联）；关闭后标记会被移除，不会产生 @。私聊不解析，标记保持原样。入站渲染与出站解析共用同一个标记：@ 别人的 `at` 段渲染成 `[mention:ID]`（`all` 是 `[mention:all]`，@ 机器人自身是 `[mention:self]`），所以引用里看到的就是模型该写的那个形状。已废弃的 `[at:数字用户ID]` 不再解析，按普通文本原样发出，不会产生 @。这里只做格式校验（非空 ID、无空白或控制字符、前缀 @ 与内联 @ 合计最多 5 个、拒绝 `all` 和机器人自己），不校验账号是否存在或是否在群。OneBot 的 `at` 段要求数字 `qq`，因此昵称等非数字标记不会被当作 @，按普通文本原样保留——否则整条 `send_group_msg` 会被实现拒绝、回复丢失。
+- 宿主插件可通过 `onebotPipeline.useOutbound`（`stage: "transform"`）改写文本、追加图片、增减 `payload.mentions` 或调整引用；`[mention:ID]` 在 `format` 阶段校验/清理并在 `deliver` 阶段内联展开。控制面命令回执不走此出站链。
 - 开启 `segmentedReply` 后，最终文本按 `segmentedReplyPattern` 拆分为多条消息。默认按句号、问号、感叹号、波浪号、省略号分段；只有字数小于 `segmentedReplyMaxChars` 的回复才分段。
-- 引用与 `payload.mentions`（如 `mentionReplies` 或插件追加的 @）只出现在第一段，正文里的内联 `[at:ID]` 则保留在各自所属的分段内发送；相邻两段之间随机等待 `segmentedReplyMinInterval`–`segmentedReplyMaxInterval` 毫秒；等待期间轮次被作废会立即停止后续分段。
+- 引用与 `payload.mentions`（如 `mentionReplies` 或插件追加的 @）只出现在第一段，正文里的内联 `[mention:ID]` 则保留在各自所属的分段内发送；相邻两段之间随机等待 `segmentedReplyMinInterval`–`segmentedReplyMaxInterval` 毫秒；等待期间轮次被作废会立即停止后续分段。
 - 图片跟随最后一段发出；会话管理命令的回复不分段。
 
 ## 图片

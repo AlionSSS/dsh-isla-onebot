@@ -37,7 +37,7 @@
 | Inbound | `onebot:trigger-gate` | `gate` | `0` | `fail-closed` | 校验唤醒条件（未触发时写入 `groupContext` 并短路）与非空正文/图片 |
 | Inbound | `onebot:context-enrich` | `enrich` | `-100` | `fail-closed`（显式） | 填充 `durableBlocks`（正文 + 入站图片）与 `contextBlocks`（引用消息 + 发言人/时间提醒 + 群聊积压）；基础报文构筑失败必须中止回合 |
 | Inbound | `onebot:agent-terminal` | `agent` | `0` | `fail-closed` | 获取/准备会话、注册带活体与归属保护的单轮工具、执行 `agent.followup` → `whenIdle` → 按需 `replaceVisibleContext` → 触发 `ctx.reply` |
-| Outbound | `onebot:reply-format` | `format` | `0` | `fail-closed` | 非空 `forwardNodes` 直接放行；否则群聊校验/清理 `[at:ID]`、规范化文本/图片（上限 4）/提及（前缀与内联合计上限 5）、丢弃空回复、按配置切分写入 `payload.parts` |
+| Outbound | `onebot:reply-format` | `format` | `0` | `fail-closed` | 非空 `forwardNodes` 直接放行；否则群聊校验/清理 `[mention:ID]`、规范化文本/图片（上限 4）/提及（前缀与内联合计上限 5）、丢弃空回复、按配置切分写入 `payload.parts` |
 | Outbound | `onebot:deliver` | `deliver` | `0` | `fail-closed` | 复用 `OneBotSender` 发送合并转发（失败按 `fallbackText` 降级）或按 `payload.parts` 分段发送与可取消停顿，并在 `observe === true` 且回执确认时广播 `onSendConfirmed` |
 
 ---
@@ -75,7 +75,7 @@ flowchart TD
     InAgent --> OutTransform["Outbound [1. transform] (fail-open)<br/>插件出站加工（仅对话/系统回复，按 acceptKinds / skipStages 过滤）"]
     InGuard -. "短路 ctx.reply()" .-> OutTransform
 
-    OutTransform --> OutFormat["Outbound [2. format] (fail-closed)<br/>ReplyFormatHandler（[at:ID] / 裁剪 / 分段 -> payload.parts）"]
+    OutTransform --> OutFormat["Outbound [2. format] (fail-closed)<br/>ReplyFormatHandler（[mention:ID] / 裁剪 / 分段 -> payload.parts）"]
     OutFormat --> OutDeliver["Outbound [3. deliver] (fail-closed)<br/>OneBotDeliverHandler（复用 OneBotSender：分段停顿/发送/sentMessageIds）"]
     OutDeliver --> ObsConf["若 observe === true 且回执确认:<br/>广播 observers.onSendConfirmed(receipt, confirmationContext)"]
 ```
@@ -95,7 +95,7 @@ flowchart TD
 2. **双执行模式**：
    - `execution: "preempt"`：在 `SerialQueue.enqueue` 之前立即启动执行器，使诸如 `/imem forget` 等命令在有 Agent 回合阻塞队列时也能立即落盘并触发 `linkAbort` 中止在途 Agent，避免队列死锁；仅结果投递排入队列保序。
    - `execution: "serial"`：执行器与结果投递都在 `SerialQueue` 内按会话串行运行（如内置 `/new`）。
-3. **旁路 Outbound Pipeline 直发**：命令返回纯文本 `string` 或 `{ type: "forward", nodes, fallbackText? }` 后，直接通过 `OneBotSender.deliverCommandReply` 发送，**完全不进入** Outbound `transform` / `format` 阶段。这样从结构上杜绝了第三方出站改写插件污染命令回执、误剥离 `[at:ID]`、误分段拆条或错误触发 `onSendConfirmed`（恒定 `observe = false`）。
+3. **旁路 Outbound Pipeline 直发**：命令返回纯文本 `string` 或 `{ type: "forward", nodes, fallbackText? }` 后，直接通过 `OneBotSender.deliverCommandReply` 发送，**完全不进入** Outbound `transform` / `format` 阶段。这样从结构上杜绝了第三方出站改写插件污染命令回执、误剥离 `[mention:ID]`、误分段拆条或错误触发 `onSendConfirmed`（恒定 `observe = false`）。
 4. **对话面专用 Outbound**：`OutboundKind` 收敛为 `"agent" | "system"`，仅承载 `AgentTerminalHandler` 产出的模型回复以及入站 `guard` 阶段调用 `ctx.reply()` 的短路回复。
 
 ---

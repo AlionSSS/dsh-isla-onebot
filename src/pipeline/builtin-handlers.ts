@@ -129,7 +129,9 @@ function normalizeGroupMentions(
   let remaining = options.remaining
   let plain = 0
   let stripped = false
-  const normalized = text.replace(/\[at:([^\]\n]*)\]/g, (marker, raw: string) => {
+  // One marker in both directions: the same `[mention:ID]` an inbound message
+  // renders is what a reply writes. The retired `[at:ID]` spelling stays literal.
+  const normalized = text.replace(/\[mention:([^\]\n]*)\]/g, (marker, raw: string) => {
     const token = mentionIdOf(raw)
     if (token === undefined || token === options.selfId) {
       stripped = true
@@ -145,7 +147,7 @@ function normalizeGroupMentions(
     }
     if (options.allow && remaining > 0) {
       remaining -= 1
-      return `[at:${id}]`
+      return `[mention:${id}]`
     }
     stripped = true
     return ""
@@ -442,7 +444,7 @@ export function createAgentTerminalHandler(deps: BuiltinHandlerDeps): InboundHan
 }
 
 /**
- * Outbound [format]: validate/clean inline `[at:ID]` markers in groups,
+ * Outbound [format]: validate/clean inline `[mention:ID]` markers in groups,
  * normalize text/images/mentions caps, drop empty payloads, and split text into
  * `payload.parts`.
  */
@@ -500,7 +502,7 @@ export function createReplyFormatHandler(deps: BuiltinHandlerDeps): OutboundHand
             : segmentedReplyParts(payload.text, config)
       if (plainMarks > 0) {
         deps.trace(
-          `turn ${describeChat(ctx.event)}: kept ${plainMarks} non-numeric at marker(s) as plain text (a mention needs a numeric user id)`
+          `turn ${describeChat(ctx.event)}: kept ${plainMarks} non-numeric mention marker(s) as plain text (a mention needs a numeric user id)`
         )
       }
       await next()
