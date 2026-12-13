@@ -8,6 +8,7 @@ type FieldCopyKey = FieldKey | `${FieldKey}Hint`
 export const zh = {
   nav: 'OneBot',
   title: 'OneBot 连接与回复',
+  subtitle: 'OneBot v11 协议与会话适配器',
 
   connection: '连接',
   bot: '机器人设置',
@@ -82,6 +83,7 @@ export const zh = {
   toolsGroupBuiltin: '内置工具',
   toolsAll: '当前没有允许任何全局工具（全部禁止）',
   toolsCount: '已选择 {count} 个工具',
+  toolsBuiltinCount: '{enabled} / {total} 已启用',
   toolsLoading: '正在读取宿主的工具列表…',
   toolsFailed: '读取工具列表失败：{message}',
   toolsFilter: '搜索工具名称或说明',
@@ -217,6 +219,7 @@ void _fieldCopy
 export const en: Record<keyof typeof zh, string> = {
   nav: 'OneBot',
   title: 'OneBot connection and replies',
+  subtitle: 'OneBot v11 protocol and conversation adapter',
 
   connection: 'Connection',
   bot: 'Bot',
@@ -291,6 +294,7 @@ export const en: Record<keyof typeof zh, string> = {
   toolsGroupBuiltin: 'Builtin tools',
   toolsAll: 'No global tool is allowed (all denied)',
   toolsCount: '{count} tool(s) selected',
+  toolsBuiltinCount: '{enabled} / {total} enabled',
   toolsLoading: 'Reading the host tool list…',
   toolsFailed: 'Could not read the tool list: {message}',
   toolsFilter: 'Search tool names or descriptions',

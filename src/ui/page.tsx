@@ -1,9 +1,9 @@
-import { React, ui } from './runtime'
-import { CommandsPanel } from './commands'
-import { FieldRow } from './fields'
-import { SessionAdmin } from './sessions'
-import { ToolsPanel } from './tools'
-import { StatusStrip, type StatusState } from './status'
+import { React, ui } from "./runtime"
+import { CommandsPanel } from "./commands"
+import { FieldRow } from "./fields"
+import { SessionAdmin } from "./sessions"
+import { ToolsPanel } from "./tools"
+import { StatusStrip, type StatusState } from "./status"
 import {
   appliesToMode,
   changed,
@@ -16,11 +16,22 @@ import {
   type FieldSpec,
   type ModelSelectionPair,
   type TransportMode
-} from '../config/field-schema'
-import { styles } from './styles'
-import type { GroupSpec } from '../config/fields'
-import type { OneBotBuiltinToolGroup, OneBotLocaleLabel } from '../gateway'
-import type { ModelCatalogResult, SettingsController, ToolCatalogResult } from './controller'
+} from "../config/field-schema"
+import {
+  IconAlert,
+  IconBot,
+  IconChat,
+  IconCheck,
+  IconPlug,
+  IconShield,
+  IconSliders,
+  IconTerminal,
+  IconWrench
+} from "./icons"
+import { styles, useOneBotStyles } from "./styles"
+import type { GroupSpec } from "../config/fields"
+import type { OneBotBuiltinToolGroup, OneBotLocaleLabel } from "../gateway"
+import type { ModelCatalogResult, SettingsController, ToolCatalogResult } from "./controller"
 
 /** How often the strip re-reads the host while the page is visible. */
 const POLL_MS = 3000
@@ -29,18 +40,39 @@ const POLL_MS = 3000
 const SAVE_TIMEOUT_MS = 15000
 
 /** The group that renders the command reference under its governance row. */
-const COMMANDS_GROUP = 'commands'
+const COMMANDS_GROUP = "commands"
 
 type Draft = Record<string, string | boolean>
 
 /** A row to scroll to and focus once its tab has rendered. */
 type FocusTarget = { readonly key: string; readonly nonce: number }
 
-type Notice = { readonly tone: 'ok' | 'error'; readonly text: string } | undefined
+type Notice = { readonly tone: "ok" | "error"; readonly text: string } | undefined
+
+function TabIcon(props: { id: string; active: boolean }) {
+  const icon =
+    props.id === "connection" ? (
+      <IconPlug size={14} />
+    ) : props.id === "bot" ? (
+      <IconBot size={14} />
+    ) : props.id === "tools" ? (
+      <IconWrench size={14} />
+    ) : props.id === "reply" ? (
+      <IconChat size={14} />
+    ) : props.id === "replyControl" ? (
+      <IconShield size={14} />
+    ) : props.id === "advanced" ? (
+      <IconSliders size={14} />
+    ) : props.id === "commands" ? (
+      <IconTerminal size={14} />
+    ) : null
+  if (icon === null) return null
+  return <span style={styles.tabIcon(props.active)}>{icon}</span>
+}
 
 /**
- * The configuration groups as underline tabs. Groups are never filtered out, so
- * the strip is stable; only their fields change with the transport mode.
+ * The configuration groups as icon-assisted tabs. Groups are never filtered out,
+ * so the strip is stable; only their fields change with the transport mode.
  */
 function TabBar(props: {
   groups: readonly GroupSpec[]
@@ -60,36 +92,37 @@ function TabBar(props: {
     if (node === null) return undefined
     const measure = () => setFade(node.scrollWidth > node.clientWidth + 1)
     measure()
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
+    window.addEventListener("resize", measure)
+    return () => window.removeEventListener("resize", measure)
   }, [props.groups.length])
   const move = (event: any) => {
     const index = props.groups.findIndex((group) => group.id === props.active)
     let next: number | undefined
-    if (event.key === 'ArrowRight') next = (index + 1) % props.groups.length
-    else if (event.key === 'ArrowLeft') next = (index - 1 + props.groups.length) % props.groups.length
-    else if (event.key === 'Home') next = 0
-    else if (event.key === 'End') next = props.groups.length - 1
+    if (event.key === "ArrowRight") next = (index + 1) % props.groups.length
+    else if (event.key === "ArrowLeft")
+      next = (index - 1 + props.groups.length) % props.groups.length
+    else if (event.key === "Home") next = 0
+    else if (event.key === "End") next = props.groups.length - 1
     if (next === undefined) return
     event.preventDefault()
     const id = props.groups[next].id
     props.onSelect(id)
     refs.current[id]?.focus()
-    refs.current[id]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    refs.current[id]?.scrollIntoView({ block: "nearest", inline: "nearest" })
   }
   return (
     <div
       ref={barRef}
       role="tablist"
-      aria-label={props.t('tabsLabel')}
+      aria-label={props.t("tabsLabel")}
       style={
         fade
           ? {
               ...styles.tabBar,
               WebkitMaskImage:
-                'linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%)',
+                "linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%)",
               maskImage:
-                'linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%)'
+                "linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%)"
             }
           : styles.tabBar
       }
@@ -111,15 +144,18 @@ function TabBar(props: {
             aria-selected={active}
             aria-controls={`onebot-tabpanel-${group.id}`}
             tabIndex={active ? 0 : -1}
+            className="dsh-ob-tab"
             style={styles.tab(active)}
             onClick={() => props.onSelect(group.id)}
           >
-            {props.t(group.id)}
+            <TabIcon id={group.id} active={active} />
+            <span>{props.t(group.id)}</span>
             {errors > 0 ? (
               <span style={styles.tabBadge(true)}>{errors}</span>
             ) : pending > 0 ? (
               <span style={styles.tabBadge(false)}>{pending}</span>
             ) : null}
+            {active ? <span style={styles.tabIndicator} /> : null}
           </button>
         )
       })}
@@ -133,9 +169,10 @@ export function OneBotPanelPage(props: {
   settings: SettingsController
   translate?: (namespace: string, key: string) => string | undefined
 }) {
+  useOneBotStyles()
   return (
     <section style={styles.panel}>
-      <div style={styles.panelScroll}>
+      <div className="dsh-ob-scroll" style={styles.panelScroll}>
         <div style={styles.panelContent}>
           <OneBotSettingsPage {...props} />
         </div>
@@ -157,13 +194,13 @@ function OneBotSettingsPage(props: {
     settings.getSnapshot
   )
   const [draft, setDraft] = React.useState({} as Draft)
-  const [tab, setTab] = React.useState('connection' as string)
+  const [tab, setTab] = React.useState("connection" as string)
   const [sessionsOpen, setSessionsOpen] = React.useState(false)
   const [focusTarget, setFocusTarget] = React.useState(undefined as FocusTarget | undefined)
   const [confirming, setConfirming] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
   const [notice, setNotice] = React.useState(undefined as Notice)
-  const [status, setStatus] = React.useState({ phase: 'loading' } as StatusState)
+  const [status, setStatus] = React.useState({ phase: "loading" } as StatusState)
   const [catalog, setCatalog] = React.useState(undefined as ModelCatalogResult | undefined)
   const [tools, setTools] = React.useState(undefined as ToolCatalogResult | undefined)
   // The model picker's contents come from the host registry, so they are read
@@ -190,7 +227,7 @@ function OneBotSettingsPage(props: {
   // The confirmation replaces the save bar, so a click can never look inert.
   const dockRef = React.useRef(null)
   React.useEffect(() => {
-    if (confirming) dockRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    if (confirming) dockRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })
   }, [confirming])
 
   // Poll only while the page is on screen: a hidden tab must not keep asking.
@@ -202,8 +239,8 @@ function OneBotSettingsPage(props: {
       if (disposed) return
       setStatus(
         result.ok
-          ? { phase: 'ready', value: result.value }
-          : { phase: 'failed', message: result.message }
+          ? { phase: "ready", value: result.value }
+          : { phase: "failed", message: result.message }
       )
     }
     const start = () => {
@@ -223,19 +260,19 @@ function OneBotSettingsPage(props: {
       else start()
     }
     sync()
-    document.addEventListener('visibilitychange', sync)
+    document.addEventListener("visibilitychange", sync)
     return () => {
       disposed = true
       stop()
-      document.removeEventListener('visibilitychange', sync)
+      document.removeEventListener("visibilitychange", sync)
     }
   }, [settings])
 
   const values: Readonly<Record<string, any>> = view.values ?? {}
-  const editable = view.status === 'ready' && view.writable
+  const editable = view.status === "ready" && view.writable
   const catalogFailure =
     catalog !== undefined && !catalog.ok
-      ? t('modelCatalogFailed', { message: catalog.message })
+      ? t("modelCatalogFailed", { message: catalog.message })
       : undefined
   const toolsFailure = tools !== undefined && !tools.ok ? tools.message : undefined
   // Plugins name their own tool groups; reuse the locale entry each plugin's
@@ -264,17 +301,19 @@ function OneBotSettingsPage(props: {
       : undefined
   // The transport-mode menu decides which connection fields are worth showing:
   // forward mode never reads the listen triple, server modes never read the peer URL.
-  const mode = ((Object.hasOwn(draft, 'transport') ? draft.transport : values.transport) ??
-    'forward-ws') as TransportMode
+  const mode = ((Object.hasOwn(draft, "transport") ? draft.transport : values.transport) ??
+    "forward-ws") as TransportMode
   const visibleGroups = groups.map((group) => ({
     ...group,
     fields: group.fields.filter((field) => appliesToMode(field, mode))
   }))
-  const visibleKeys = new Set(visibleGroups.flatMap((group) => group.fields.map((field) => field.key)))
+  const visibleKeys = new Set(
+    visibleGroups.flatMap((group) => group.fields.map((field) => field.key))
+  )
   /** The stored value one row edits; a model row spans the provider/model pair. */
   const stored = (spec: FieldSpec) =>
-    spec.kind === 'model'
-      ? { provider: values.modelProvider ?? '', model: values.model ?? '' }
+    spec.kind === "model"
+      ? { provider: values.modelProvider ?? "", model: values.model ?? "" }
       : values[spec.key]
   /** What the row shows: the staged draft, or the stored value. */
   const display = (spec: FieldSpec) =>
@@ -289,18 +328,18 @@ function OneBotSettingsPage(props: {
     if (parsed === undefined) {
       invalid.set(
         key,
-        spec.kind === 'model'
-          ? t('modelIncomplete')
-          : spec.kind === 'number'
+        spec.kind === "model"
+          ? t("modelIncomplete")
+          : spec.kind === "number"
             ? spec.max === undefined
-              ? t('invalidNumber', { min: spec.min ?? 0 })
-              : t('invalidRange', { min: spec.min ?? 0, max: spec.max })
-            : t('invalidEmpty')
+              ? t("invalidNumber", { min: spec.min ?? 0 })
+              : t("invalidRange", { min: spec.min ?? 0, max: spec.max })
+            : t("invalidEmpty")
       )
       continue
     }
-    if (key === 'url' && typeof parsed === 'string' && !urlSchemeOk(parsed)) {
-      invalid.set(key, t('invalidUrlScheme', { scheme: 'ws://' }))
+    if (key === "url" && typeof parsed === "string" && !urlSchemeOk(parsed)) {
+      invalid.set(key, t("invalidUrlScheme", { scheme: "ws://" }))
       continue
     }
     if (changed(spec, draft[key], stored(spec))) dirty.push(key)
@@ -324,11 +363,11 @@ function OneBotSettingsPage(props: {
     const next = new Set(rolesOf(key))
     if (on) next.add(role)
     else next.delete(role)
-    edit(key, [...next].join(','))
+    edit(key, [...next].join(","))
   }
   /** Global tools currently kept by the allowlist; empty means every tool. */
   const toolsOf = (): string[] => {
-    const spec = fieldOf('allowedTools')
+    const spec = fieldOf("allowedTools")
     if (spec === undefined) return []
     const parsed = parseValue(spec, display(spec))
     return Array.isArray(parsed) ? parsed.map(String) : []
@@ -337,11 +376,11 @@ function OneBotSettingsPage(props: {
     const next = new Set(toolsOf())
     if (on) next.add(name)
     else next.delete(name)
-    edit('allowedTools', [...next].sort().join(','))
+    edit("allowedTools", [...next].sort().join(","))
   }
   /** Memory tools the adapter must leave unregistered; empty keeps them all. */
   const blockedBuiltinOf = (): string[] => {
-    const spec = fieldOf('disabledBuiltinTools')
+    const spec = fieldOf("disabledBuiltinTools")
     if (spec === undefined) return []
     const parsed = parseValue(spec, display(spec))
     return Array.isArray(parsed) ? parsed.map(String) : []
@@ -350,26 +389,26 @@ function OneBotSettingsPage(props: {
     const next = new Set(blockedBuiltinOf())
     if (on) next.delete(name)
     else next.add(name)
-    edit('disabledBuiltinTools', [...next].sort().join(','))
+    edit("disabledBuiltinTools", [...next].sort().join(","))
   }
 
   const commit = async () => {
-    const ops: { op: 'set'; path: string[]; value: unknown }[] = []
+    const ops: { op: "set"; path: string[]; value: unknown }[] = []
     for (const key of dirty) {
       const spec = fieldOf(key)
       if (spec === undefined) continue
       const value = parseValue(spec, draft[key])
       if (value === undefined) continue
       // One picker writes the pair, so both keys land in the same revision.
-      if (spec.kind === 'model') {
+      if (spec.kind === "model") {
         const pair = value as ModelSelectionPair
         ops.push(
-          { op: 'set', path: ['modelProvider'], value: pair.provider },
-          { op: 'set', path: ['model'], value: pair.model }
+          { op: "set", path: ["modelProvider"], value: pair.provider },
+          { op: "set", path: ["model"], value: pair.model }
         )
         continue
       }
-      ops.push({ op: 'set', path: [key], value })
+      ops.push({ op: "set", path: [key], value })
     }
     if (ops.length === 0) return
     setSaving(true)
@@ -379,20 +418,23 @@ function OneBotSettingsPage(props: {
       const accepted = await Promise.race([
         settings.save(ops, view.revision),
         new Promise<never>((_, reject) => {
-          setTimeout(() => reject(new Error('onebot: write timed out')), SAVE_TIMEOUT_MS)
+          setTimeout(() => reject(new Error("onebot: write timed out")), SAVE_TIMEOUT_MS)
         })
       ])
       if (accepted) {
         setDraft({})
-        setNotice({ tone: 'ok', text: t('saved') })
+        setNotice({ tone: "ok", text: t("saved") })
       } else {
-        console.warn('onebot: the host refused the configuration write', ops.map((op) => op.path.join('.')))
-        setNotice({ tone: 'error', text: t('saveRefused') })
+        console.warn(
+          "onebot: the host refused the configuration write",
+          ops.map((op) => op.path.join("."))
+        )
+        setNotice({ tone: "error", text: t("saveRefused") })
       }
     } catch (error) {
-      const timedOut = error instanceof Error && error.message === 'onebot: write timed out'
-      console.warn('onebot: configuration write failed', error)
-      setNotice({ tone: 'error', text: timedOut ? t('saveTimeout') : t('saveFailed') })
+      const timedOut = error instanceof Error && error.message === "onebot: write timed out"
+      console.warn("onebot: configuration write failed", error)
+      setNotice({ tone: "error", text: timedOut ? t("saveTimeout") : t("saveFailed") })
     } finally {
       setSaving(false)
       setConfirming(false)
@@ -419,9 +461,8 @@ function OneBotSettingsPage(props: {
       .find((group) => group.id === id)
       ?.fields.filter((field) => dirty.includes(field.key)).length ?? 0
   const errorIn = (id: string) =>
-    visibleGroups
-      .find((group) => group.id === id)
-      ?.fields.filter((field) => invalid.has(field.key)).length ?? 0
+    visibleGroups.find((group) => group.id === id)?.fields.filter((field) => invalid.has(field.key))
+      .length ?? 0
   const activeGroup = visibleGroups.find((group) => group.id === tab) ?? visibleGroups[0]
 
   /** The save bar doubles as the only way to reach a bad field on another tab. */
@@ -455,40 +496,55 @@ function OneBotSettingsPage(props: {
     if (focusTarget === undefined) return
     const node = document.getElementById(`onebot-field-${focusTarget.key}`)
     if (node === null) return
-    node.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    const control = node.querySelector('input, textarea, button, select')
+    node.scrollIntoView({ block: "center", behavior: "smooth" })
+    const control = node.querySelector("input, textarea, button, select")
     if (control !== null) (control as HTMLElement).focus()
   }, [focusTarget])
+
+  const regularFields =
+    activeGroup?.fields.filter((spec) => spec.kind !== "roles" && spec.kind !== "tools") ?? []
+  const elevatedDock = confirming || dirty.length > 0 || invalid.size > 0 || notice !== undefined
 
   return (
     <div ref={pageRef} style={styles.page}>
       <div style={styles.headingRow}>
-        <h2 style={styles.heading}>{t('title')}</h2>
+        <div style={styles.headingGroup}>
+          <span style={styles.headingIcon}>
+            <ui.IconLinkOutlineRegular size={20} />
+          </span>
+          <div style={styles.headingText}>
+            <h2 style={styles.heading}>{t("title")}</h2>
+            <p style={styles.headingSub}>{t("subtitle")}</p>
+          </div>
+        </div>
         <ui.Button variant="outline" onClick={() => setSessionsOpen(true)}>
-          {t('sessionAdmin')}
+          <span style={styles.buttonContent}>
+            <IconChat size={14} />
+            <span>{t("sessionAdmin")}</span>
+          </span>
         </ui.Button>
       </div>
 
       <StatusStrip state={status} t={t} />
 
-      {view.status === 'loading' ? <p style={styles.notice()}>{t('loading')}</p> : null}
-      {view.status === 'unavailable' ? (
-        <div style={styles.notice('warn')}>
-          <strong style={{ display: 'block', marginBottom: 4 }}>{t('unavailableTitle')}</strong>
-          {t('unavailableBody')}
+      {view.status === "loading" ? <p style={styles.notice()}>{t("loading")}</p> : null}
+      {view.status === "unavailable" ? (
+        <div style={styles.notice("warn")}>
+          <strong style={{ display: "block", marginBottom: 4 }}>{t("unavailableTitle")}</strong>
+          {t("unavailableBody")}
         </div>
       ) : null}
-      {view.status === 'ready' && !view.writable ? (
-        <div style={styles.notice('warn')}>
-          <strong style={{ display: 'block', marginBottom: 4 }}>{t('readOnlyTitle')}</strong>
-          {t('readOnlyBody')}
+      {view.status === "ready" && !view.writable ? (
+        <div style={styles.notice("warn")}>
+          <strong style={{ display: "block", marginBottom: 4 }}>{t("readOnlyTitle")}</strong>
+          {t("readOnlyBody")}
         </div>
       ) : null}
 
-      {view.status === 'ready' ? (
+      {view.status === "ready" ? (
         <TabBar
           groups={visibleGroups}
-          active={activeGroup?.id ?? ''}
+          active={activeGroup?.id ?? ""}
           t={t}
           dirtyIn={dirtyIn}
           errorIn={errorIn}
@@ -496,37 +552,38 @@ function OneBotSettingsPage(props: {
         />
       ) : null}
 
-      {view.status === 'ready' && activeGroup !== undefined ? (
+      {view.status === "ready" && activeGroup !== undefined ? (
         <div
           role="tabpanel"
           id={`onebot-tabpanel-${activeGroup.id}`}
           aria-labelledby={`onebot-tab-${activeGroup.id}`}
           style={styles.tabPanel}
         >
-          {activeGroup.id === 'advanced' ? (
-            <p style={styles.tabHint}>{t('advancedHint')}</p>
+          {activeGroup.id === "advanced" ? <p style={styles.tabHint}>{t("advancedHint")}</p> : null}
+          {regularFields.length > 0 ? (
+            <div style={styles.sectionCard}>
+              {regularFields.map((spec, index) => (
+                <div key={spec.key} id={`onebot-field-${spec.key}`}>
+                  <FieldRow
+                    spec={spec}
+                    first={index === 0}
+                    dirty={dirty.includes(spec.key)}
+                    label={t(spec.key)}
+                    hint={t(`${spec.key}Hint`)}
+                    invalid={invalid.get(spec.key)}
+                    disabled={!editable}
+                    t={t}
+                    value={display(spec)}
+                    catalog={catalog?.ok === true ? catalog.value : undefined}
+                    catalogPending={catalog === undefined}
+                    catalogError={catalogFailure}
+                    onChange={(next: string | boolean) => edit(spec.key, next)}
+                  />
+                </div>
+              ))}
+            </div>
           ) : null}
-          {activeGroup.fields
-            .filter((spec) => spec.kind !== 'roles' && spec.kind !== 'tools')
-            .map((spec, index) => (
-              <div key={spec.key} id={`onebot-field-${spec.key}`}>
-                <FieldRow
-                  spec={spec}
-                  first={index === 0}
-                  label={t(spec.key)}
-                  hint={t(`${spec.key}Hint`)}
-                  invalid={invalid.get(spec.key)}
-                  disabled={!editable}
-                  t={t}
-                  value={display(spec)}
-                  catalog={catalog?.ok === true ? catalog.value : undefined}
-                  catalogPending={catalog === undefined}
-                  catalogError={catalogFailure}
-                  onChange={(next: string | boolean) => edit(spec.key, next)}
-                />
-              </div>
-            ))}
-          {activeGroup.fields.some((spec) => spec.kind === 'tools') ? (
+          {activeGroup.fields.some((spec) => spec.kind === "tools") ? (
             <ToolsPanel
               t={t}
               disabled={!editable}
@@ -542,17 +599,12 @@ function OneBotSettingsPage(props: {
             />
           ) : null}
           {activeGroup.id === COMMANDS_GROUP ? (
-            <CommandsPanel
-              t={t}
-              disabled={!editable}
-              rolesOf={rolesOf}
-              onToggleRole={toggleRole}
-            />
+            <CommandsPanel t={t} disabled={!editable} rolesOf={rolesOf} onToggleRole={toggleRole} />
           ) : null}
         </div>
       ) : null}
 
-      {view.status === 'ready' ? (
+      {view.status === "ready" ? (
         <SessionAdmin
           t={t}
           settings={settings}
@@ -561,51 +613,90 @@ function OneBotSettingsPage(props: {
         />
       ) : null}
 
-      {view.status === 'ready' ? (
+      {view.status === "ready" ? (
         <div ref={dockRef} style={styles.saveDock}>
           {confirming ? (
             <div style={styles.confirm}>
-              <p style={styles.confirmTitle}>{t('confirmTitle')}</p>
-              <p style={styles.hint(false)}>{t('confirmBody')}</p>
+              <p style={styles.confirmTitle}>
+                <IconAlert size={15} />
+                <span>{t("confirmTitle")}</span>
+              </p>
+              <p style={styles.hint(false)}>{t("confirmBody")}</p>
               <div style={styles.confirmActions}>
                 <ui.Button variant="outline" onClick={() => setConfirming(false)}>
-                  {t('confirmCancel')}
+                  {t("confirmCancel")}
                 </ui.Button>
                 <ui.Button variant="primary" disabled={saving} onClick={() => void commit()}>
-                  {saving ? t('saving') : t('confirmOk')}
+                  {saving ? t("saving") : t("confirmOk")}
                 </ui.Button>
               </div>
             </div>
           ) : (
-            <div style={styles.saveBar}>
+            <div style={styles.saveBar(elevatedDock)}>
               {notice !== undefined ? (
-                <p
-                  style={
-                    notice.tone === 'error'
-                      ? { ...styles.saveBarText, color: 'var(--dsw-alias-label-error)' }
-                      : styles.saveBarText
-                  }
-                >
-                  {notice.text}
-                </p>
+                <div style={styles.saveBarStatus}>
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      color:
+                        notice.tone === "error"
+                          ? "var(--dsw-alias-label-error)"
+                          : "var(--dsw-alias-state-success-primary)"
+                    }}
+                  >
+                    {notice.tone === "error" ? <IconAlert size={15} /> : <IconCheck size={15} />}
+                  </span>
+                  <p
+                    style={
+                      notice.tone === "error"
+                        ? { ...styles.saveBarText, color: "var(--dsw-alias-label-error)" }
+                        : { ...styles.saveBarText, color: "var(--dsw-alias-state-success-label)" }
+                    }
+                  >
+                    {notice.text}
+                  </p>
+                </div>
               ) : invalid.size > 0 ? (
-                <button type="button" style={styles.saveBarJump} onClick={jumpToFirstError}>
-                  {t('invalidCount', { count: invalid.size })}
-                </button>
+                <div style={styles.saveBarStatus}>
+                  <span style={{ display: "inline-flex", color: "var(--dsw-alias-label-error)" }}>
+                    <IconAlert size={15} />
+                  </span>
+                  <button
+                    type="button"
+                    className="dsh-ob-jump"
+                    style={styles.saveBarJump}
+                    onClick={jumpToFirstError}
+                  >
+                    {t("invalidCount", { count: invalid.size })}
+                  </button>
+                </div>
               ) : (
-                <p style={styles.saveBarText}>
-                  {dirty.length > 0 ? t('unsaved', { count: dirty.length }) : t('noChanges')}
-                </p>
+                <div style={styles.saveBarStatus}>
+                  {dirty.length > 0 ? <span style={styles.dirtyDot} /> : null}
+                  <p
+                    style={
+                      dirty.length > 0
+                        ? { ...styles.saveBarText, color: "var(--dsw-alias-label-primary)" }
+                        : { ...styles.saveBarText, color: "var(--dsw-alias-label-tertiary)" }
+                    }
+                  >
+                    {dirty.length > 0 ? t("unsaved", { count: dirty.length }) : t("noChanges")}
+                  </p>
+                </div>
               )}
-              <ui.Button variant="outline" disabled={dirty.length === 0 || saving} onClick={discard}>
-                {t('discard')}
+              <ui.Button
+                variant="outline"
+                disabled={dirty.length === 0 || saving}
+                onClick={discard}
+              >
+                {t("discard")}
               </ui.Button>
               <ui.Button
                 variant="primary"
                 disabled={!editable || invalid.size > 0 || dirty.length === 0 || saving}
                 onClick={save}
               >
-                {saving ? t('saving') : t('save')}
+                {saving ? t("saving") : t("save")}
               </ui.Button>
             </div>
           )}

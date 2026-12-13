@@ -1,7 +1,7 @@
-import { React, ui } from './runtime'
-import { modelRoute, optionKey, type FieldSpec } from '../config/field-schema'
-import type { ModelCatalog, ModelRoute } from '../config/model-catalog'
-import { styles } from './styles'
+import { React, ui } from "./runtime"
+import { modelRoute, optionKey, type FieldSpec } from "../config/field-schema"
+import type { ModelCatalog, ModelRoute } from "../config/model-catalog"
+import { styles } from "./styles"
 
 /** Copy lookup bound by the renderer. */
 export type Translate = (key: string, params?: Record<string, string | number>) => string
@@ -14,6 +14,7 @@ export interface FieldRowProps {
   readonly invalid: string | undefined
   readonly disabled: boolean
   readonly first: boolean
+  readonly dirty?: boolean
   readonly value: string | boolean
   readonly t: Translate
   readonly onChange: (next: string | boolean) => void
@@ -25,40 +26,45 @@ export interface FieldRowProps {
   readonly catalogError?: string
 }
 
-/**
- * Menu trigger styled as the shell's own select: a filled 36px block with no
- * border. Hover is tracked here because the page has no stylesheet to hang a
- * `:hover` rule on.
- */
+const MONO_KEYS = new Set([
+  "url",
+  "listenHost",
+  "listenPort",
+  "listenPath",
+  "accessToken",
+  "reverseAccessToken",
+  "commandPrefix",
+  "segmentedReplyPattern"
+])
+
+/** Menu trigger styled as the shell's own select with hover and focus rings. */
 function MenuTrigger(props: {
   open: boolean
   disabled: boolean
   onClick: () => void
   children: any
 }) {
-  const [hover, setHover] = React.useState(false)
-  const active = hover && !props.disabled
   return (
     <button
       type="button"
+      className="dsh-ob-control"
       disabled={props.disabled}
       aria-haspopup="menu"
       aria-expanded={props.open}
       onClick={props.onClick}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
       style={{
         ...styles.menuTrigger,
-        background: active
-          ? 'var(--dsw-alias-interactive-bg-hover)'
-          : 'var(--dsw-alias-bg-module-platform)',
         opacity: props.disabled ? 0.6 : 1,
-        cursor: props.disabled ? 'default' : 'pointer'
+        cursor: props.disabled ? "default" : "pointer"
       }}
     >
       <span style={styles.truncate}>{props.children}</span>
       <span
-        style={{ display: 'inline-flex', transform: props.open ? 'rotate(180deg)' : 'none' }}
+        style={{
+          display: "inline-flex",
+          transition: "transform 0.14s ease",
+          transform: props.open ? "rotate(180deg)" : "none"
+        }}
       >
         <ui.IconChevronDownOutlineRegular />
       </span>
@@ -88,11 +94,7 @@ function EnumControl(props: {
       align="start"
       portal
       anchor={
-        <MenuTrigger
-          open={open}
-          disabled={props.disabled}
-          onClick={() => setOpen(!open)}
-        >
+        <MenuTrigger open={open} disabled={props.disabled} onClick={() => setOpen(!open)}>
           {props.t(optionKey(props.value))}
         </MenuTrigger>
       }
@@ -101,9 +103,9 @@ function EnumControl(props: {
 }
 
 /** Menu ids are positional, so no provider or model id is ever spliced into the DOM. */
-const INHERIT_ID = 'inherit'
-const SAVED_ID = 'saved'
-const ROUTE_PREFIX = 'route:'
+const INHERIT_ID = "inherit"
+const SAVED_ID = "saved"
+const ROUTE_PREFIX = "route:"
 
 /** The single value one provider/model pair round-trips through. */
 function routeKey(route: ModelRoute): string {
@@ -136,34 +138,38 @@ function ModelControl(props: {
   const [open, setOpen] = React.useState(false)
   const routes = props.catalog?.routes ?? []
   const selected = routes.findIndex((route) => routeKey(route) === props.value)
-  const saved = props.value !== '' && selected < 0
+  const saved = props.value !== "" && selected < 0
   const fallback = props.catalog?.fallback
   const inherit =
-    fallback !== undefined && fallback.provider !== '' && fallback.model !== ''
-      ? props.t('modelInheritFrom', { model: `${fallback.provider} / ${fallback.model}` })
-      : props.t('modelInherit')
+    fallback !== undefined && fallback.provider !== "" && fallback.model !== ""
+      ? props.t("modelInheritFrom", { model: `${fallback.provider} / ${fallback.model}` })
+      : props.t("modelInherit")
   const current =
-    props.value === ''
+    props.value === ""
       ? inherit
       : selected >= 0
         ? routeLabel(routes[selected])
-        : props.t('modelSaved', { route: props.value })
+        : props.t("modelSaved", { route: props.value })
   return (
     <ui.Menu
       open={open}
       onClose={() => setOpen(false)}
       items={[
         { id: INHERIT_ID, label: inherit },
-        ...routes.map((route, index) => ({ id: `${ROUTE_PREFIX}${index}`, label: routeLabel(route) })),
-        ...(saved ? [{ id: SAVED_ID, label: props.t('modelSaved', { route: props.value }) }] : [])
+        ...routes.map((route, index) => ({
+          id: `${ROUTE_PREFIX}${index}`,
+          label: routeLabel(route)
+        })),
+        ...(saved ? [{ id: SAVED_ID, label: props.t("modelSaved", { route: props.value }) }] : [])
       ]}
       selectedId={
-        props.value === '' ? INHERIT_ID : selected >= 0 ? `${ROUTE_PREFIX}${selected}` : SAVED_ID
+        props.value === "" ? INHERIT_ID : selected >= 0 ? `${ROUTE_PREFIX}${selected}` : SAVED_ID
       }
       onSelect={(id: string) => {
         setOpen(false)
-        if (id === INHERIT_ID) props.onChange('')
-        else if (id !== SAVED_ID) props.onChange(routeKey(routes[Number(id.slice(ROUTE_PREFIX.length))]))
+        if (id === INHERIT_ID) props.onChange("")
+        else if (id !== SAVED_ID)
+          props.onChange(routeKey(routes[Number(id.slice(ROUTE_PREFIX.length))]))
       }}
       align="start"
       portal
@@ -173,7 +179,7 @@ function ModelControl(props: {
           disabled={props.disabled || props.pending}
           onClick={() => setOpen(!open)}
         >
-          {props.pending ? props.t('modelLoading') : current}
+          {props.pending ? props.t("modelLoading") : current}
         </MenuTrigger>
       }
     />
@@ -184,11 +190,17 @@ function ModelControl(props: {
 export function FieldRow(props: FieldRowProps) {
   const { spec, disabled, invalid } = props
   const [revealed, setRevealed] = React.useState(false)
-  if (spec.kind === 'boolean') {
+  const labelNode = (
+    <span style={styles.labelRow}>
+      <span style={styles.label}>{props.label}</span>
+      {props.dirty === true ? <span style={styles.dirtyDot} /> : null}
+    </span>
+  )
+  if (spec.kind === "boolean") {
     return (
       <div style={props.first ? styles.fieldSwitchFirst : styles.fieldSwitch}>
         <span style={styles.rowText}>
-          <span style={styles.label}>{props.label}</span>
+          {labelNode}
           <span style={styles.hint(false)}>{props.hint}</span>
         </span>
         <ui.Switch
@@ -203,14 +215,15 @@ export function FieldRow(props: FieldRowProps) {
   // Choice, number and model rows are short enough to sit beside their label;
   // free text and lists need the width, so they keep the stacked layout.
   const inline =
-    spec.kind === 'enum' || spec.kind === 'model' || spec.kind === 'number' || spec.inline === true
-  const width = spec.kind === 'number' ? 120 : 200
+    spec.kind === "enum" || spec.kind === "model" || spec.kind === "number" || spec.inline === true
+  const width = spec.kind === "number" ? 124 : 212
   const secret = spec.secret === true
+  const mono = MONO_KEYS.has(spec.key) || spec.kind === "number" || spec.kind === "lines" || secret
   let control: any
-  if (spec.kind === 'model') {
+  if (spec.kind === "model") {
     control = (
       <ModelControl
-        value={typeof props.value === 'string' ? props.value : ''}
+        value={typeof props.value === "string" ? props.value : ""}
         disabled={disabled}
         catalog={props.catalog}
         pending={props.catalogPending === true}
@@ -218,7 +231,7 @@ export function FieldRow(props: FieldRowProps) {
         onChange={props.onChange}
       />
     )
-  } else if (spec.kind === 'enum') {
+  } else if (spec.kind === "enum") {
     control = (
       <EnumControl
         spec={spec}
@@ -228,25 +241,28 @@ export function FieldRow(props: FieldRowProps) {
         onChange={props.onChange}
       />
     )
-  } else if (spec.kind === 'lines' || spec.kind === 'paragraph') {
+  } else if (spec.kind === "lines" || spec.kind === "paragraph") {
     control = (
       <textarea
-        rows={spec.kind === 'paragraph' ? 5 : 4}
+        className="dsh-ob-input dsh-ob-scroll"
+        rows={spec.kind === "paragraph" ? 5 : 4}
         spellCheck={false}
         aria-label={props.label}
+        aria-invalid={invalid !== undefined}
         value={String(props.value)}
         disabled={disabled}
         onChange={(event: any) => props.onChange(event.target.value)}
-        style={styles.input(invalid !== undefined, disabled)}
+        style={styles.input(invalid !== undefined, disabled, mono)}
       />
     )
   } else {
     control = (
       <input
-        type={secret && !revealed ? 'password' : spec.kind === 'number' ? 'number' : 'text'}
-        min={spec.kind === 'number' ? (spec.min ?? 0) : undefined}
-        step={spec.kind === 'number' ? 1 : undefined}
-        autoComplete={secret ? 'new-password' : undefined}
+        className="dsh-ob-input"
+        type={secret && !revealed ? "password" : spec.kind === "number" ? "number" : "text"}
+        min={spec.kind === "number" ? (spec.min ?? 0) : undefined}
+        step={spec.kind === "number" ? 1 : undefined}
+        autoComplete={secret ? "new-password" : undefined}
         spellCheck={false}
         aria-label={props.label}
         value={String(props.value)}
@@ -255,20 +271,29 @@ export function FieldRow(props: FieldRowProps) {
         onChange={(event: any) => props.onChange(event.target.value)}
         style={
           inline
-            ? styles.controlInput(width, invalid !== undefined, disabled)
+            ? styles.controlInput(width, invalid !== undefined, disabled, mono)
             : {
-                ...styles.input(invalid !== undefined, disabled),
-                ...(secret ? { paddingRight: 36 } : {})
+                ...styles.input(invalid !== undefined, disabled, mono),
+                ...(secret ? { paddingRight: 40 } : {})
               }
         }
       />
     )
   }
+  const errorRowBg =
+    invalid === undefined
+      ? undefined
+      : { background: "color-mix(in srgb, var(--dsw-alias-state-error-primary) 5%, transparent)" }
   if (inline) {
     return (
-      <div style={props.first ? styles.rowInlineFirst : styles.rowInline}>
+      <div
+        style={{
+          ...(props.first ? styles.rowInlineFirst : styles.rowInline),
+          ...errorRowBg
+        }}
+      >
         <span style={styles.rowText}>
-          <span style={styles.label}>{props.label}</span>
+          {labelNode}
           <span style={styles.hint(invalid !== undefined)}>
             {invalid ?? props.catalogError ?? props.hint}
           </span>
@@ -278,16 +303,22 @@ export function FieldRow(props: FieldRowProps) {
     )
   }
   return (
-    <div style={props.first ? styles.fieldFirst : styles.field}>
-      <span style={styles.label}>{props.label}</span>
+    <div
+      style={{
+        ...(props.first ? styles.fieldFirst : styles.field),
+        ...errorRowBg
+      }}
+    >
+      {labelNode}
       {secret ? (
         <span style={styles.secretField}>
           {control}
           <button
             type="button"
+            className="dsh-ob-icon-btn"
             style={styles.secretToggle}
-            aria-label={props.t(revealed ? 'hideSecret' : 'showSecret')}
-            title={props.t(revealed ? 'hideSecret' : 'showSecret')}
+            aria-label={props.t(revealed ? "hideSecret" : "showSecret")}
+            title={props.t(revealed ? "hideSecret" : "showSecret")}
             aria-pressed={revealed}
             onClick={() => setRevealed(!revealed)}
           >
@@ -297,7 +328,9 @@ export function FieldRow(props: FieldRowProps) {
       ) : (
         control
       )}
-      <span style={styles.hint(invalid !== undefined)}>{invalid ?? props.catalogError ?? props.hint}</span>
+      <span style={styles.hint(invalid !== undefined)}>
+        {invalid ?? props.catalogError ?? props.hint}
+      </span>
     </div>
   )
 }
