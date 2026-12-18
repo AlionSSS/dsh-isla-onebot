@@ -1,11 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import {
-  pageTranscript,
-  parseOneBotSessionId,
-  sessionTitleOf,
-  transcriptOf
-} from "../lib/index.js"
+import { pageTranscript, parseOneBotSessionId, sessionTitleOf, transcriptOf } from "../lib/index.js"
 
 const groupId = "onebot:2670210348:onebot-v11:group:960524757:-:-"
 const privateId = "onebot:2670210348:onebot-v11:private:-:-:444066154"
@@ -99,7 +94,10 @@ await test("context images do not repeat their [image] marker", () => {
       data: {
         content: [
           { type: "text", text: "[9/08:00:21]: 图里是什么" },
-          { type: "text", text: "\\n<system_reminder>\\nBelow are earlier messages.\\n--- BEGIN CONTEXT ---\\n[7/08:00:05]: [image]\\n--- END CONTEXT ---\\n</system_reminder>\\n" },
+          {
+            type: "text",
+            text: "\\n<system_reminder>\\nBelow are earlier messages.\\n--- BEGIN CONTEXT ---\\n[7/08:00:05]: [image]\\n--- END CONTEXT ---\\n</system_reminder>\\n"
+          },
           { type: "image" }
         ]
       }
@@ -108,6 +106,40 @@ await test("context images do not repeat their [image] marker", () => {
   assert.equal(items.length, 1)
   assert.ok(items[0].text.includes("[7/08:00:05]: [image]"))
   assert.equal(items[0].text.includes("[图片]"), false)
+})
+
+await test("indexed backlog image labels do not leak into or duplicate in the transcript", () => {
+  const items = transcriptOf([
+    {
+      type: "user/message",
+      seq: 0,
+      time: 1,
+      data: {
+        content: [
+          { type: "text", text: "看这些图" },
+          { type: "image" },
+          {
+            type: "text",
+            text: "\n<system_reminder>\nUser ID: 9, Nickname: 新月\nCurrent datetime: 2026-12-18 20:00 (CST), Weekday: Friday\n</system_reminder>\n"
+          },
+          {
+            type: "text",
+            text: "\n<system_reminder>\nBelow is the group chat backlog.\n--- BEGIN CONTEXT ---\n[7/08:00:01]: [image]\n[8/08:00:05]: [image #1]\n--- END CONTEXT ---\n</system_reminder>\n"
+          },
+          {
+            type: "text",
+            text: "\n<system_reminder>\nBacklog [image #1] sent by [8/08:00:05]:\n</system_reminder>\n"
+          },
+          { type: "image" }
+        ]
+      }
+    }
+  ])
+  assert.equal(items.length, 1)
+  assert.ok(items[0].text.includes("看这些图 [图片]"))
+  assert.ok(items[0].text.includes("[8/08:00:05]: [image #1]"))
+  assert.equal(items[0].text.includes("Backlog [image #1]"), false)
+  assert.equal(items[0].text.match(/\[图片\]/g)?.length, 1)
 })
 
 await test("a rewritten question keeps its place before the answer", () => {

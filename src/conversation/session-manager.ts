@@ -885,13 +885,9 @@ export class SessionManager {
     // chat's only other participant is named above, so the reminder stays silent
     // about them instead of repeating the same name twice.
     const sender = group
-      ? "Each inbound message carries a <system_reminder> block with the sender's user ID, nickname and the current time."
+      ? "Each inbound message carries a <system_reminder> block with the sender's user ID, nickname and the current time. Unaddressed group backlog messages and any labeled backlog images ([image #N]) belong to the senders named in the backlog, not to the current turn's sender."
       : "Each inbound message carries a <system_reminder> block with the current time."
-    const text = [
-      audience,
-      sender,
-      "A body of [mention:self] means the sender mentioned you."
-    ]
+    const text = [audience, sender, "A body of [mention:self] means the sender mentioned you."]
     // The marker is a transport convention, so only the channel that can carry
     // an at segment is told about it.
     if (group && this.deps.source().modelMentions) {

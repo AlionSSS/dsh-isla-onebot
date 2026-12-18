@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
 import { EventEmitter, once } from "node:events"
 import { createServer } from "node:http"
 import { mkdtemp, rm } from "node:fs/promises"
@@ -94,7 +95,6 @@ await test("DSH settings update reconnects transport and an existing session res
       return [{ header: { id: sessionId } }]
     }
   })
-  let savedImages = 0
   ctx.provide("attachments", {
     imageLimits: {
       maxImagesPerMessage: 4,
@@ -103,9 +103,8 @@ await test("DSH settings update reconnects transport and an existing session res
     },
     async validateImage() {},
     async saveImage(input) {
-      savedImages += 1
       return {
-        attachmentId: `sha256:test-${savedImages}`,
+        attachmentId: `sha256:${createHash("sha256").update(input.data).digest("hex")}`,
         mediaType: input.mediaType,
         width: 1,
         height: 1,
@@ -601,7 +600,8 @@ await test("DSH settings update reconnects transport and an existing session res
         { type: "text", data: { text: "就发一条单独的 [mention:幽幽子] /今日猪猪 就行" } }
       ])
       // Invalid / self markers and markers beyond the 5-mention cap are stripped.
-      replyText = "先叫 [mention:42] [mention:all] [mention:1] [mention:2] [mention:3] [mention:4] [mention:5] [mention:6]"
+      replyText =
+        "先叫 [mention:42] [mention:all] [mention:1] [mention:2] [mention:3] [mention:4] [mention:5] [mention:6]"
       await turn(814, [
         { type: "reply", data: { id: "814" } },
         { type: "text", data: { text: "先叫 " } },
@@ -778,12 +778,97 @@ await test("DSH settings update reconnects transport and an existing session res
     assert.equal(followups, before + 1)
     assert.match(inbound.content[0].text, /^图里是什么$/)
     assert.match(inbound.content[1].text, /User ID: 9, Nickname: /)
-    assert.match(inbound.content[2].text, /\[7\/\d{2}:\d{2}:\d{2}\]: \[image\]/)
-    const image = inbound.content.find((block) => block.type === "image")
-    assert.ok(image, "the earlier image must reach the model as an image block")
-    assert.equal(image.attachment.mediaType, "image/png")
+    assert.match(inbound.content[2].text, /\[7\/\d{2}:\d{2}:\d{2}\]: \[image #1\]/)
+    assert.match(
+      inbound.content[3].text,
+      /^\n<system_reminder>\nBacklog \[image #1\] sent by \[7\/\d{2}:\d{2}:\d{2}\]:\n<\/system_reminder>\n$/
+    )
+    assert.equal(inbound.content[4].type, "image")
+    assert.equal(inbound.content[4].attachment.mediaType, "image/png")
     reply(request, ok(461))
   })
+
+  await t.test(
+    "backlog images keep per-sender attribution, cap at 4 newest distinct images, and stay separate from current-turn images",
+    async () => {
+      const before = followups
+      const sent = once(newSocket, "message")
+      const pngBytes = (byte) => Buffer.from([0x89, 0x50, 0x4e, 0x47, byte])
+      const png = (byte) => `data:image/png;base64,${pngBytes(byte).toString("base64")}`
+      const hashOf = (byte) => `sha256:${createHash("sha256").update(pngBytes(byte)).digest("hex")}`
+      const postImage = (msgId, userId, nickname, byte) =>
+        sendFrame({
+          post_type: "message",
+          message_type: "group",
+          sub_type: "normal",
+          self_id: 42,
+          group_id: 8,
+          user_id: userId,
+          message_id: msgId,
+          time: 20 + msgId,
+          sender: { user_id: userId, nickname },
+          message: [{ type: "image", data: { url: png(byte) } }]
+        })
+      // 5 distinct images (0, 1, 2, 3, 4) with byte=2 reposted by user 13:
+      // byte=0 drops out by maxImages=4, older byte=2 (user 10) is replaced by newer copy (user 13),
+      // so the 4 surviving backlog images are byte=1 (10), byte=3 (11), byte=4 (12), byte=2 (13).
+      postImage(609, 10, "甲", 0)
+      postImage(610, 10, "甲", 1)
+      postImage(611, 10, "甲", 2)
+      postImage(612, 11, "乙", 3)
+      postImage(613, 12, "丙", 4)
+      postImage(615, 13, "丁", 2)
+
+      sendFrame({
+        post_type: "message",
+        message_type: "group",
+        sub_type: "normal",
+        self_id: 42,
+        group_id: 8,
+        user_id: 9,
+        message_id: 616,
+        time: 90,
+        sender: { user_id: 9, nickname: "新月" },
+        message: [
+          { type: "at", data: { qq: "42" } },
+          { type: "text", data: { text: " 看这些图" } },
+          { type: "image", data: { url: png(9) } }
+        ]
+      })
+
+      const [raw] = await sent
+      const request = JSON.parse(raw.toString())
+      assert.equal(followups, before + 1)
+
+      // Current-turn durable blocks come before the sender reminder and backlog.
+      assert.equal(inbound.content[0].type, "text")
+      assert.equal(inbound.content[0].text, "看这些图")
+      assert.equal(inbound.content[1].type, "image")
+      assert.equal(inbound.content[1].attachment.attachmentId, hashOf(9))
+      assert.match(inbound.content[2].text, /User ID: 9, Nickname: 新月/)
+
+      const backlogText = inbound.content[3].text
+      assert.match(
+        backlogText,
+        /\[甲\(10\)\/\d{2}:\d{2}:\d{2}\]: \[image\]\n\[甲\(10\)\/\d{2}:\d{2}:\d{2}\]: \[image #1\]\n\[甲\(10\)\/\d{2}:\d{2}:\d{2}\]: \[image\]/
+      )
+      assert.match(backlogText, /\[乙\(11\)\/\d{2}:\d{2}:\d{2}\]: \[image #2\]/)
+      assert.match(backlogText, /\[丙\(12\)\/\d{2}:\d{2}:\d{2}\]: \[image #3\]/)
+      assert.match(backlogText, /\[丁\(13\)\/\d{2}:\d{2}:\d{2}\]: \[image #4\]/)
+
+      const backlogTail = inbound.content.slice(4)
+      assert.equal(backlogTail.length, 8)
+      assert.match(backlogTail[0].text, /Backlog \[image #1\] sent by \[甲\(10\)\//)
+      assert.equal(backlogTail[1].attachment.attachmentId, hashOf(1))
+      assert.match(backlogTail[2].text, /Backlog \[image #2\] sent by \[乙\(11\)\//)
+      assert.equal(backlogTail[3].attachment.attachmentId, hashOf(3))
+      assert.match(backlogTail[4].text, /Backlog \[image #3\] sent by \[丙\(12\)\//)
+      assert.equal(backlogTail[5].attachment.attachmentId, hashOf(4))
+      assert.match(backlogTail[6].text, /Backlog \[image #4\] sent by \[丁\(13\)\//)
+      assert.equal(backlogTail[7].attachment.attachmentId, hashOf(2))
+      reply(request, ok(462))
+    }
+  )
 
   await t.test("a quoted message sits below the body and above the time reminder", async () => {
     const firstFrame = new Promise((resolve) =>

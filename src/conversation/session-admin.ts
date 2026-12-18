@@ -68,7 +68,9 @@ export interface StoredSessionEvent {
   readonly time: number
   readonly data?: unknown
   readonly sourceEventSeqs?: readonly number[]
-  readonly surfaceOp?: "append" | { readonly op: "replace"; readonly startSeq: number; readonly endSeq: number }
+  readonly surfaceOp?:
+    | "append"
+    | { readonly op: "replace"; readonly startSeq: number; readonly endSeq: number }
 }
 
 const sessionPrefix = "onebot:"
@@ -110,17 +112,32 @@ interface ContentBlockLike {
 function textOfBlocks(blocks: unknown): string {
   if (!Array.isArray(blocks)) return ""
   const parts: string[] = []
-  // Group history already lists its images as [image] markers inside the context
-  // text, so the matching image blocks must not add a second placeholder.
+  // Group history already lists its images as [image] / [image #N] markers inside the
+  // context text, so the matching image blocks must not add a second placeholder.
   let contextImages = 0
+  let skipNextImage = false
   for (const raw of blocks) {
     if (raw === null || typeof raw !== "object") continue
     const block = raw as ContentBlockLike
     if (block.type === "text" && typeof block.text === "string") {
+      if (/^\s*<system_reminder>\s*Backlog \[image #\d+\] sent by /u.test(block.text)) {
+        // Per-image attribution tags are for the model; the transcript already shows
+        // `[image #N]` inline on the sender's backlog line.
+        skipNextImage = true
+        continue
+      }
       parts.push(block.text)
-      if (block.text.includes("--- BEGIN CONTEXT ---"))
-        contextImages = (block.text.match(/\[image\]/g) ?? []).length
+      if (block.text.includes("--- BEGIN CONTEXT ---")) {
+        const indexed = block.text.match(/\[image #\d+\]/g)
+        contextImages =
+          indexed !== null ? indexed.length : (block.text.match(/\[image\]/g) ?? []).length
+      }
     } else if (block.type === "image") {
+      if (skipNextImage) {
+        skipNextImage = false
+        if (contextImages > 0) contextImages -= 1
+        continue
+      }
       if (contextImages > 0) {
         contextImages -= 1
         continue
