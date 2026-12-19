@@ -2,7 +2,7 @@
 
 [← 返回 README](../README.md)
 
-本文说明 dsh-onebot 的传输模式、全部配置项、配置示例、生效时机与设置页行为。
+本文说明 dsh-isla-onebot 的传输模式、全部配置项、配置示例、生效时机与设置页行为。
 
 ## 目录
 
@@ -122,8 +122,8 @@
 ## 配置示例
 
 ```yaml
-- id: dsh-onebot
-  name: dsh-onebot
+- id: dsh-isla-onebot
+  name: dsh-isla-onebot
   config:
     transport: forward-ws
     url: ws://127.0.0.1:3001
@@ -196,13 +196,13 @@ pi-ai 只按 provider 名与 baseURL 子串识别网关（`deepseek.com`、`api.
 - 自查方法：轨迹页里的「初始系统提示词」显示正常，模型却说自己不是那个人设（常表现为照 cwd、工具名或别处记忆编一个身份），基本就是这条。上版本遗留的手写配置仍然有效，但不再必需。
 - 判断依据是路由性质，不是模型是否思考：某条网关某次实测能接受 `developer` 不代表以后也接受，而丢消息不报错，不能把单次行为当契约。
 
-决策记录：`../../isla-memory-core/docs/adr/0021-system-role-for-openai-compatible-routes.md`。
+决策记录：`../../isla-memory/docs/adr/0021-system-role-for-openai-compatible-routes.md`。
 
 ## 生效时机
 
 只有连接类字段（`transport`、`url`、`listenHost`、`listenPort`、`listenPath`、`accessToken`、`reverseAccessToken`、`heartbeatTimeout`）保存后会重建传输，设置页会先要求确认；其余字段下一轮消息即生效，不断开连接。两种情况都不会重建已有 Agent 会话。
 
-配置写入当前插件实例的 profile entry ID，本仓库示例统一为 `dsh-onebot`。配置文件只读，或该 entry 没有向浏览器暴露配置时，设置页降级为只读状态面板并说明原因。
+配置写入当前插件实例的 profile entry ID，本仓库示例统一为 `dsh-isla-onebot`。配置文件只读，或该 entry 没有向浏览器暴露配置时，设置页降级为只读状态面板并说明原因。
 
 ## 设置页
 

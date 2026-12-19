@@ -1,5 +1,5 @@
 {
-  "name": "dsh-onebot",
+  "name": "dsh-isla-onebot",
   "description": "OneBot v11 HTTP and WebSocket adapter for DeepSeek Harness",
   "version": "1.17.88",
   "engines": {
@@ -34,13 +34,13 @@
     "prepack": "node --run lint && node --run build"
   },
   "license": "MPL-2.0",
-  "homepage": "https://github.com/AlionSSS/dsh-onebot#readme",
+  "homepage": "https://github.com/AlionSSS/dsh-isla-onebot#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/AlionSSS/dsh-onebot.git"
+    "url": "git+https://github.com/AlionSSS/dsh-isla-onebot.git"
   },
   "bugs": {
-    "url": "https://github.com/AlionSSS/dsh-onebot/issues"
+    "url": "https://github.com/AlionSSS/dsh-isla-onebot/issues"
   },
   "dsh": {
     "bundle": {

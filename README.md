@@ -1,4 +1,4 @@
-<h1 align="center">dsh-onebot</h1>
+<h1 align="center">dsh-isla-onebot</h1>
 
 <p align="center">DeepSeek Harness 的 OneBot v11 适配器，支持正向与反向 WebSocket</p>
 
@@ -24,7 +24,7 @@
 在 DSH 的「插件管理」中点击「添加插件」，输入本项目的仓库地址：
 
 ```text
-https://github.com/AlionSSS/dsh-onebot
+https://github.com/AlionSSS/dsh-isla-onebot
 ```
 
 按提示完成安装，然后点侧边栏的「OneBot」继续配置。
@@ -32,10 +32,10 @@ https://github.com/AlionSSS/dsh-onebot
 ### 方式二：命令行
 
 ```bash
-dsh plugin --profile web add dsh-onebot
+dsh plugin --profile web add dsh-isla-onebot
 ```
 
-桌面版把 `--profile web` 换成 `--profile desktop`。如本地包源中的短名 `dsh-onebot` 指向上游旧版本，请优先使用方式一通过本仓库地址安装。
+桌面版把 `--profile web` 换成 `--profile desktop`。
 
 ## 快速开始
 
@@ -54,7 +54,7 @@ dsh plugin --profile web add dsh-onebot
 | [配置参考](docs/configuration.md)         | 传输模式、全部配置项、配置示例、生效时机与设置页                                         |
 | [消息处理](docs/messaging.md)             | 触发与回复控制、会话模型、群聊上下文、引用与发送者提醒、回复与分段、图片、会话命令       |
 | [Pipeline 架构](docs/pipeline.md)         | 双向 Pipeline 架构、端到端数据流拓扑、控制面与对话面隔离、三层 Prompt 语义与异常策略     |
-| [扩展接口与插件开发](docs/extensions.md)  | 依赖 `dsh-onebot` 的插件开发指南：通道选型、零依赖接入、热更新模式、API 契约与测试范式   |
+| [扩展接口与插件开发](docs/extensions.md)  | 依赖 `dsh-isla-onebot` 的插件开发指南：通道选型、零依赖接入、热更新模式、API 契约与测试范式   |
 | [借用界面会话](docs/adopted-sessions.md)  | 界面已打开同一会话时的 adopted 路径：谁决定提示词、丢提示词的成因与修复、验证与边界      |
 | [故障排查](docs/troubleshooting.md)       | 运行期日志、会话事件流、工作区记账、会话 id 复用与重建、OneBot HTTP 测试消息             |
 
@@ -73,7 +73,7 @@ npm test
 
 本项目最初 fork 自 [Hoshino-Yumetsuki/dsh-onebot](https://github.com/Hoshino-Yumetsuki/dsh-onebot)，自提交 [`12c05b3`](https://github.com/Hoshino-Yumetsuki/dsh-onebot/commit/12c05b36a4642645b52ae6ac721fcb9dfa2577ae)（v1.4.0，2026-10-21）起分叉并由本仓库独立维护。
 
-由于上游仓库已长时间停止维护，且当前版本在会话管理、消息处理、扩展接口与设置面板上已有较多新增功能与结构调整，本仓库后续会独立维护；问题反馈与后续更新均以 [AlionSSS/dsh-onebot](https://github.com/AlionSSS/dsh-onebot) 为准。
+由于上游仓库已长时间停止维护，且当前版本在会话管理、消息处理、扩展接口与设置面板上已有较多新增功能与结构调整，本仓库后续会独立维护；问题反馈与后续更新均以 [AlionSSS/dsh-isla-onebot](https://github.com/AlionSSS/dsh-isla-onebot) 为准。
 
 ## 许可证
 

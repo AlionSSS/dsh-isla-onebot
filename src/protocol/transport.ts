@@ -46,16 +46,6 @@ interface Pending {
 }
 const MAX_EVENT_BYTES = 1024 * 1024
 
-function isLoopbackHost(host: string): boolean {
-  const normalized = host.toLowerCase()
-  return (
-    normalized === 'localhost' ||
-    normalized === '127.0.0.1' ||
-    normalized === '::1' ||
-    normalized === '[::1]'
-  )
-}
-
 /**
  * Role declared by a reverse WebSocket handshake.
  * OneBot v11 expects `X-Client-Role`, but clients that omit it send one
@@ -233,10 +223,10 @@ export class OneBotTransportRuntime implements OneBotTransport {
 
   private async openServer(generation: number): Promise<void> {
     const config = this.source()
-    const token = await this.credentials.reverseAccessToken()
-    if (!isLoopbackHost(config.listenHost) && token === undefined) {
+    const token = (await this.credentials.reverseAccessToken())?.trim()
+    if (!token) {
       throw new Error(
-        'onebot: access token is required when reverse WebSocket listens beyond loopback'
+        'onebot: reverseAccessToken is required for reverse WebSocket (including loopback)'
       )
     }
     if (this.stopped || generation !== this.generation) return

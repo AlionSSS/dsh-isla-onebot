@@ -2,7 +2,7 @@
 
 [← 返回 README](../README.md) · [Pipeline 架构与数据流](pipeline.md)
 
-`dsh-onebot` 通过统一的 Cordis `Service` —— **`onebotPipeline`** —— 对外提供同进程扩展能力。本文面向开发依赖 `dsh-onebot` 的宿主插件，说明接入方式、五个能力通道的选型与契约、配置热更新模式、常见避坑点以及测试范式。完整架构与端到端数据流见 [Pipeline 架构与数据流](pipeline.md)，精确 TypeScript 定义以 [`src/pipeline/types.ts`](../src/pipeline/types.ts) 为准。
+`dsh-isla-onebot` 通过统一的 Cordis `Service` —— **`onebotPipeline`** —— 对外提供同进程扩展能力。本文面向开发依赖 `dsh-isla-onebot` 的宿主插件，说明接入方式、五个能力通道的选型与契约、配置热更新模式、常见避坑点以及测试范式。完整架构与端到端数据流见 [Pipeline 架构与数据流](pipeline.md)，精确 TypeScript 定义以 [`src/pipeline/types.ts`](../src/pipeline/types.ts) 为准。
 
 ## 目录
 
@@ -35,11 +35,11 @@
 
 ### 方式一：常规同进程接入（推荐）
 
-始终通过 `ctx.inject(["onebotPipeline"], ...)` 挂载，避免与 `dsh-onebot` 的启动顺序耦合。所有 `use*` 方法均经 `OneBotPipelineService` 的 `this.ctx.effect` 自动绑定到调用方作用域：
+始终通过 `ctx.inject(["onebotPipeline"], ...)` 挂载，避免与 `dsh-isla-onebot` 的启动顺序耦合。所有 `use*` 方法均经 `OneBotPipelineService` 的 `this.ctx.effect` 自动绑定到调用方作用域：
 
 ```ts
 import type { Context } from "@deepseek-ai/cordis"
-import type {} from "dsh-onebot"
+import type {} from "dsh-isla-onebot"
 
 export function apply(ctx: Context) {
   ctx.inject(["onebotPipeline"], (pctx) => {
@@ -54,7 +54,7 @@ export function apply(ctx: Context) {
 
 ### 方式二：零运行时 npm 依赖接入（参考 `dsh-isla-memory`）
 
-若插件希望将 `dsh-onebot` 保持为**可选能力**而不写入 `dependencies`，可在插件内声明最小结构化接口并扩展 `@deepseek-ai/cordis` 的可选属性：
+若插件希望将 `dsh-isla-onebot` 保持为**可选能力**而不写入 `dependencies`，可在插件内声明最小结构化接口并扩展 `@deepseek-ai/cordis` 的可选属性：
 
 ```ts
 declare module "@deepseek-ai/cordis" {
@@ -64,7 +64,7 @@ declare module "@deepseek-ai/cordis" {
 }
 ```
 
-此时插件无需引入 `dsh-onebot` 包，仅在宿主同时安装 `dsh-onebot` 时触发 `ctx.inject(["onebotPipeline"], ...)`。字段命名与参数签名需与 [`src/pipeline/types.ts`](../src/pipeline/types.ts) 保持完全一致。
+此时插件无需引入 `dsh-isla-onebot` 包，仅在宿主同时安装 `dsh-isla-onebot` 时触发 `ctx.inject(["onebotPipeline"], ...)`。字段命名与参数签名需与 [`src/pipeline/types.ts`](../src/pipeline/types.ts) 保持完全一致。
 
 ---
 
@@ -119,7 +119,7 @@ pctx.onebotPipeline.useCommand({
 在每会话 `SerialQueue` 内按固定阶段顺序执行：`gate` → `guard` → `enrich` → `agent`（内置 `onebot:context-enrich` 的 `order` 为 `-100`，插件 `enrich` 默认 `order: 0` 运行在其后）。
 
 ```ts
-import { createAttrKey } from "dsh-onebot"
+import { createAttrKey } from "dsh-isla-onebot"
 
 const traceKey = createAttrKey<string>("my-plugin:trace")
 
@@ -219,8 +219,8 @@ pctx.onebotPipeline.useSessionContext({
 
 ## 测试与验证范式
 
-建议按三层覆盖依赖 `dsh-onebot` 的插件：
+建议按三层覆盖依赖 `dsh-isla-onebot` 的插件：
 
-1. **纯调度单元测试**：直接实例化 `dsh-onebot` 导出的 `MessagePipeline`（无需 WebSocket），验证 Handler 阶段排序、短路、错误降级、`linkAbort` 与 `onCleanup`。
+1. **纯调度单元测试**：直接实例化 `dsh-isla-onebot` 导出的 `MessagePipeline`（无需 WebSocket），验证 Handler 阶段排序、短路、错误降级、`linkAbort` 与 `onCleanup`。
 2. **零依赖桩测试**（若无运行时依赖）：在插件测试夹具中提供轻量 `onebotPipeline` 桩（参考 `dsh-isla-memory/test/support/pipeline-stub.mjs`），验证后置挂载与热重载清理。
 3. **Cordis 生命周期验证**：在真实 `new Context()` 中配合 `OneBotPipelineService` 验证插件 `fork.dispose()` 后所有注册项自动卸载、无重复触发且 `sessionContextVersion` 正确递增。

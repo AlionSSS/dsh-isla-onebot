@@ -111,3 +111,22 @@ await test("a bare token header is accepted, a wrong one is rejected", async () 
     await transport.stop()
   }
 })
+
+await test("reverse WebSocket refuses to start without a token even on loopback", async () => {
+  const port = await freePort()
+  const transport = createOneBotTransport(
+    () => ({ ...config(port), reverseAccessToken: "" }),
+    () => {},
+    {
+      accessToken: async () => undefined,
+      reverseAccessToken: async () => undefined
+    }
+  )
+  transport.start()
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    assert.match(transport.status().lastError?.message ?? "", /reverseAccessToken is required/)
+  } finally {
+    await transport.stop()
+  }
+})

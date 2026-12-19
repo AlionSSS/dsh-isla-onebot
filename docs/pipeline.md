@@ -2,7 +2,7 @@
 
 [← 返回 README](../README.md) · [扩展接口与插件开发指南](extensions.md)
 
-本文说明 `dsh-onebot` 双向 Pipeline 重构后的核心架构、端到端数据流拓扑、控制面与对话面隔离机制、三层 Prompt 语义、异常传播策略与生命周期模型。面向外部插件的接入步骤与代码示例见 [扩展接口与插件开发指南](extensions.md)。
+本文说明 `dsh-isla-onebot` 双向 Pipeline 重构后的核心架构、端到端数据流拓扑、控制面与对话面隔离机制、三层 Prompt 语义、异常传播策略与生命周期模型。面向外部插件的接入步骤与代码示例见 [扩展接口与插件开发指南](extensions.md)。
 
 ## 目录
 
@@ -91,7 +91,7 @@ flowchart TD
 
 命令（`/new`、`/imem` 等）属于**控制面确定性操作**，与对话回复彻底分流：
 
-1. **统一前置门禁**：`commandGovernance` 开启且命中 `CommandHandler.match()` 后，`dsh-onebot` 统一校验好友私聊/群聊、`commandAllowed`（含群聊 @ 前置）、`message_id !== undefined` 与消息去重；插件只需关注自身命令解析与业务鉴权。
+1. **统一前置门禁**：`commandGovernance` 开启且命中 `CommandHandler.match()` 后，`dsh-isla-onebot` 统一校验好友私聊/群聊、`commandAllowed`（含群聊 @ 前置）、`message_id !== undefined` 与消息去重；插件只需关注自身命令解析与业务鉴权。
 2. **双执行模式**：
    - `execution: "preempt"`：在 `SerialQueue.enqueue` 之前立即启动执行器，使诸如 `/imem forget` 等命令在有 Agent 回合阻塞队列时也能立即落盘并触发 `linkAbort` 中止在途 Agent，避免队列死锁；仅结果投递排入队列保序。
    - `execution: "serial"`：执行器与结果投递都在 `SerialQueue` 内按会话串行运行（如内置 `/new`）。
@@ -163,9 +163,9 @@ flowchart TD
 
 ## Cordis Service 生命周期安全
 
-`OneBotPipelineService` 继承 `@deepseek-ai/cordis` 的 `Service`（`super(ctx, "onebotPipeline")`），借助 Cordis 的上下文追踪机制，外部插件通过 `pctx.onebotPipeline.use*(...)` 调用时，`this.ctx` 自动指向**调用方插件的 `Context`** 而非 `dsh-onebot` 自身。
+`OneBotPipelineService` 继承 `@deepseek-ai/cordis` 的 `Service`（`super(ctx, "onebotPipeline")`），借助 Cordis 的上下文追踪机制，外部插件通过 `pctx.onebotPipeline.use*(...)` 调用时，`this.ctx` 自动指向**调用方插件的 `Context`** 而非 `dsh-isla-onebot` 自身。
 
 五个注册方法内部全部通过 `this.ctx.effect(() => this.pipeline.use*(...))` 登记清理器：
 
 - 调用方插件被停用、卸载或热重载时，所有 Observer / Command / Inbound / Outbound / SessionContext 注册项**自动注销**，不会残留重复 Handler 或悬挂引用；
-- `dsh-onebot` 自身重载时，依赖 `ctx.inject(["onebotPipeline"], ...)` 的外部插件子作用域也会随服务下线自动清理，并在新服务上线后重新挂载。
+- `dsh-isla-onebot` 自身重载时，依赖 `ctx.inject(["onebotPipeline"], ...)` 的外部插件子作用域也会随服务下线自动清理，并在新服务上线后重新挂载。

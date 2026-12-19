@@ -37,6 +37,14 @@ const MONO_KEYS = new Set([
   "segmentedReplyPattern"
 ])
 
+function generateRandomToken(): string {
+  const bytes = new Uint8Array(24)
+  globalThis.crypto.getRandomValues(bytes)
+  let binary = ""
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "")
+}
+
 /** Menu trigger styled as the shell's own select with hover and focus rings. */
 function MenuTrigger(props: {
   open: boolean
@@ -311,19 +319,44 @@ export function FieldRow(props: FieldRowProps) {
     >
       {labelNode}
       {secret ? (
-        <span style={styles.secretField}>
-          {control}
-          <button
-            type="button"
-            className="dsh-ob-icon-btn"
-            style={styles.secretToggle}
-            aria-label={props.t(revealed ? "hideSecret" : "showSecret")}
-            title={props.t(revealed ? "hideSecret" : "showSecret")}
-            aria-pressed={revealed}
-            onClick={() => setRevealed(!revealed)}
-          >
-            {revealed ? <ui.IconEyeOffOutlineRegular /> : <ui.IconEyeOutlineRegular />}
-          </button>
+        <span style={{ display: "flex", alignItems: "center", gap: 6, width: "100%" }}>
+          <span style={{ ...styles.secretField, flex: 1, minWidth: 0 }}>
+            {control}
+            <button
+              type="button"
+              className="dsh-ob-icon-btn"
+              style={styles.secretToggle}
+              aria-label={props.t(revealed ? "hideSecret" : "showSecret")}
+              title={props.t(revealed ? "hideSecret" : "showSecret")}
+              aria-pressed={revealed}
+              onClick={() => setRevealed(!revealed)}
+            >
+              {revealed ? <ui.IconEyeOffOutlineRegular /> : <ui.IconEyeOutlineRegular />}
+            </button>
+          </span>
+          {spec.key === "reverseAccessToken" && !disabled ? (
+            <button
+              type="button"
+              className="dsh-ob-btn"
+              style={{
+                padding: "0 10px",
+                height: 32,
+                borderRadius: 8,
+                border: "1px solid var(--dsw-alias-border-l2)",
+                background: "var(--dsw-alias-bg-layer-1)",
+                color: "var(--dsw-alias-label-primary)",
+                fontSize: 12,
+                whiteSpace: "nowrap",
+                cursor: "pointer"
+              }}
+              onClick={() => {
+                props.onChange(generateRandomToken())
+                setRevealed(true)
+              }}
+            >
+              {props.t("generateSecret")}
+            </button>
+          ) : null}
         </span>
       ) : (
         control

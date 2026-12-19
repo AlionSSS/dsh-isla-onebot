@@ -13,7 +13,7 @@ import { WebSocketServer } from "ws"
 
 // Exercise the published entry with the real 0.2.1 Loader, volatile config and forms.
 await test("DSH settings update reconnects transport and an existing session resumes", async (t) => {
-  const home = await mkdtemp(join(tmpdir(), "dsh-onebot-"))
+  const home = await mkdtemp(join(tmpdir(), "dsh-isla-onebot-"))
   const ctx = new Context()
   const upstream = new WebSocketServer({ port: 0, host: "127.0.0.1" })
   const replacement = new WebSocketServer({ port: 0, host: "127.0.0.1" })

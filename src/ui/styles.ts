@@ -1,6 +1,6 @@
 import { React } from "./runtime"
 
-const STYLE_ELEMENT_ID = "dsh-onebot-ui-styles"
+const STYLE_ELEMENT_ID = "dsh-isla-onebot-ui-styles"
 
 const border = "1px solid var(--dsw-alias-border-l2)"
 

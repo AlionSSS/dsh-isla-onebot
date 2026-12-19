@@ -100,12 +100,12 @@ function poster<T>(endpoint: string, method: string): (body?: unknown) => Promis
 }
 
 /**
- * Build the page's controller over the shared `dsh-onebot` configuration form.
+ * Build the page's controller over the shared `dsh-isla-onebot` configuration form.
  * @param configForms - the host's shared form service.
  * @param endpoint - path of the read-only status route.
  */
 export function createSettingsController(configForms: any, endpoint: string): SettingsController {
-  const form = configForms.get('dsh-onebot')
+  const form = configForms.get('dsh-isla-onebot')
   const listeners = new Set<() => void>()
   let view = project(form.getSnapshot())
   form.subscribe(() => {
