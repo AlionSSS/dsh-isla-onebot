@@ -483,6 +483,7 @@ await test("DSH settings update reconnects transport and an existing session res
 
   await t.test("segmented replies send one message per part and quote only the first", async () => {
     await ctx.settings.update("custom-onebot", {
+      quoteReplies: true,
       segmentedReply: true,
       segmentedReplyMinInterval: 0,
       segmentedReplyMaxInterval: 0
@@ -521,6 +522,7 @@ await test("DSH settings update reconnects transport and an existing session res
     } finally {
       replyText = "received"
       await ctx.settings.update("custom-onebot", {
+        quoteReplies: false,
         segmentedReply: false,
         segmentedReplyMinInterval: 1500,
         segmentedReplyMaxInterval: 3500
@@ -550,7 +552,6 @@ await test("DSH settings update reconnects transport and an existing session res
       })
       const request = await frame
       assert.deepEqual(request.params.message, [
-        { type: "reply", data: { id: "810" } },
         { type: "at", data: { qq: "7" } },
         { type: "text", data: { text: " " } },
         { type: "text", data: { text: "received" } }
@@ -587,7 +588,6 @@ await test("DSH settings update reconnects transport and an existing session res
     replyText = "好 [mention:10001] 你看"
     try {
       await turn(811, [
-        { type: "reply", data: { id: "811" } },
         { type: "text", data: { text: "好 " } },
         { type: "at", data: { qq: "10001" } },
         { type: "text", data: { text: " 你看" } }
@@ -596,14 +596,12 @@ await test("DSH settings update reconnects transport and an existing session res
       // goes out, instead of the whole send_group_msg being rejected.
       replyText = "就发一条单独的 [mention:幽幽子] /今日猪猪 就行"
       await turn(817, [
-        { type: "reply", data: { id: "817" } },
         { type: "text", data: { text: "就发一条单独的 [mention:幽幽子] /今日猪猪 就行" } }
       ])
       // Invalid / self markers and markers beyond the 5-mention cap are stripped.
       replyText =
         "先叫 [mention:42] [mention:all] [mention:1] [mention:2] [mention:3] [mention:4] [mention:5] [mention:6]"
       await turn(814, [
-        { type: "reply", data: { id: "814" } },
         { type: "text", data: { text: "先叫 " } },
         { type: "at", data: { qq: "1" } },
         { type: "text", data: { text: " " } },
@@ -618,7 +616,6 @@ await test("DSH settings update reconnects transport and an existing session res
       // The retired [at:ID] spelling is not parsed: it goes out as literal text.
       replyText = "旧写法 [at:10003] 也行"
       await turn(818, [
-        { type: "reply", data: { id: "818" } },
         { type: "text", data: { text: "旧写法 [at:10003] 也行" } }
       ])
       // Segmented replies preserve inline [mention:ID] in whichever segment wrote them.
@@ -647,7 +644,6 @@ await test("DSH settings update reconnects transport and an existing session res
       })
       const first = await firstFrame
       assert.deepEqual(first.params.message, [
-        { type: "reply", data: { id: "815" } },
         { type: "text", data: { text: "第一段 " } },
         { type: "at", data: { qq: "10001" } },
         { type: "text", data: { text: " 你看。" } }
@@ -663,6 +659,7 @@ await test("DSH settings update reconnects transport and an existing session res
       ])
       reply(second, ok(816))
       await ctx.settings.update("custom-onebot", {
+        quoteReplies: false,
         segmentedReply: false,
         segmentedReplyMinInterval: 1500,
         segmentedReplyMaxInterval: 3500
@@ -677,7 +674,6 @@ await test("DSH settings update reconnects transport and an existing session res
       await ctx.settings.update("custom-onebot", { modelMentions: false })
       replyText = "好 [mention:10001] 你看"
       await turn(812, [
-        { type: "reply", data: { id: "812" } },
         { type: "text", data: { text: "好 你看" } }
       ])
     } finally {

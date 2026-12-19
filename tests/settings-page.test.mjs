@@ -34,7 +34,7 @@ const config = (overrides = {}) => ({
   model: "",
   respondToPrivate: true,
   respondToGroup: true,
-  quoteReplies: true,
+  quoteReplies: false,
   groupMentionOnly: true,
   groupContextEnabled: true,
   imageHosts: [],
@@ -55,6 +55,10 @@ await test("connection defaults follow the deployment", () => {
   assert.equal(defaults("listenPath"), "/ws")
   assert.equal(defaults("accessToken"), "")
   assert.equal(defaults("reverseAccessToken"), "")
+})
+
+await test("quoteReplies defaults to false", () => {
+  assert.equal(Config.dict.quoteReplies.meta.default, false)
 })
 
 await test("the page covers every configuration field, and nothing else", () => {

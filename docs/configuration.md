@@ -73,7 +73,7 @@
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `quoteReplies` | `true` | 群聊回复是否引用入站消息；私聊始终不引用 |
+| `quoteReplies` | `false` | 群聊回复是否引用入站消息；私聊始终不引用 |
 | `mentionReplies` | `false` | 群聊回复是否 @ 触发它的成员；私聊始终不 @，`all` 与机器人自己不会被 @ |
 | `modelMentions` | `true` | 群聊回复是否允许模型写 `[mention:数字用户ID]` 自主 @ 人；昵称等非数字标记按普通文本保留；只校验格式，不校验对方是否在群；私聊不解析也不发送 @ |
 | `groupContextEnabled` | `true` | 未被叫到的群聊消息是否作为前文带入下一次群聊回复 |
@@ -146,7 +146,7 @@
     segmentedReplyMaxInterval: 3500
     respondToPrivate: true
     respondToGroup: true
-    quoteReplies: true
+    quoteReplies: false
     mentionReplies: false
     modelMentions: true
     groupMentionOnly: true
