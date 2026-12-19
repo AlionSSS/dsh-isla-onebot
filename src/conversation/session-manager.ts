@@ -915,7 +915,21 @@ export class SessionManager {
       const scope = scopeOf(scopeCtx)
       const parent = scope === undefined ? undefined : scopeParentOf(scope)
       if (parent === undefined) return
-      const schemas = scopeCtx.tools.schemas(parent)
+      const tools = scopeCtx.tools as {
+        getAll?: (
+          scope: typeof parent
+        ) => readonly { readonly name: string; readonly description: string }[]
+        schemas?: (
+          scope: typeof parent
+        ) => readonly { readonly name: string; readonly description: string }[]
+      }
+      // DSH 0.3.0 removed tools.schemas() in favor of tools.getAll(); keep the fallback for 0.2.x.
+      const schemas =
+        typeof tools.getAll === "function"
+          ? tools.getAll(parent)
+          : typeof tools.schemas === "function"
+            ? tools.schemas(parent)
+            : []
       if (schemas.length === 0) return
       this.hostToolsCache = schemas.map((schema) => ({
         name: schema.name,
