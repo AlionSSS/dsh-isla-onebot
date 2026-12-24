@@ -69,6 +69,33 @@ export interface SessionEntry {
   sessionMemoryVersion?: number
 }
 
+/** Minimal shape of a tool entry returned by DSH 0.2.x/0.3.x tool registries. */
+interface RegisteredTool {
+  readonly name: string
+  readonly description: string
+}
+
+/** Source view DSH 0.3.0 `tools.setRoot()` hands to a root registry via `include()`. */
+interface RootToolSource {
+  get(name: string, scope?: unknown): RegisteredTool | undefined
+  getAll(scope?: unknown): readonly RegisteredTool[]
+}
+
+/** Minimal DSH 0.3.0 root registry accepted by `tools.setRoot()`. */
+interface RootToolRegistry {
+  include(source: RootToolSource): () => void
+  get(name: string, scope?: unknown): RegisteredTool | undefined
+  getAll(scope?: unknown): readonly RegisteredTool[]
+}
+
+/** Mutable binding behind a per-agent root registry so plugin reloads never leave a dead slot. */
+interface AgentToolGate {
+  source?: RootToolSource
+  isAllowed: (name: string) => boolean
+  observe: (tools: readonly RegisteredTool[]) => void
+  attached: boolean
+}
+
 export interface SessionManagerDeps {
   readonly ctx: Context
   readonly source: () => OneBotConfig
@@ -148,6 +175,17 @@ export class SessionManager {
       readonly dispose: () => void
     }
   >()
+  /**
+   * Per-agent root gates installed via DSH 0.3.0 `tools.setRoot()`. Disposing
+   * `setRoot()` on a still-live borrowed agent leaves a tombstoned slot that
+   * throws `ToolRegistryUnavailableError`, so the gate stays attached and its
+   * controller switches to pass-through on manager stop and rebinds on reload.
+   */
+  private readonly toolGates = new WeakMap<object, AgentToolGate>()
+  /** Live agents whose root gates have been installed, for lazy catalog refresh. */
+  private readonly activeToolGateAgents = new Set<object>()
+  /** Active per-turn plugin-contributed tool names per Agent, exempt from `allowedTools`. */
+  private readonly activeBuiltinTools = new WeakMap<object, Set<string>>()
   private readonly systemRoleWarned = new Set<string>()
   /** Host globals the preset layer gives an agent, for the allowlist picker. */
   private hostToolsCache: readonly OneBotToolInfo[] | undefined
@@ -193,6 +231,15 @@ export class SessionManager {
 
   async stop(): Promise<void> {
     this.stopped = true
+    for (const agent of this.activeToolGateAgents) {
+      const gate = this.toolGates.get(agent)
+      if (gate !== undefined) {
+        gate.attached = false
+        gate.isAllowed = () => true
+        gate.observe = () => {}
+      }
+    }
+    this.activeToolGateAgents.clear()
     await Promise.allSettled([...this.sessions.values()].map((entry) => entry.handle.dispose()))
     this.sessions.clear()
     this.sessionPromises.clear()
@@ -448,6 +495,11 @@ export class SessionManager {
 
   /** The catalog the settings page offers, empty until an agent has been built. */
   toolCatalog(): OneBotToolCatalog {
+    this.refreshHostToolsFromGates()
+    return this.snapshotToolCatalog()
+  }
+
+  private snapshotToolCatalog(): OneBotToolCatalog {
     const groups = [...this.builtinGroups.values()]
     const seenNames = new Set<string>()
     const builtin: OneBotToolInfo[] = []
@@ -465,6 +517,30 @@ export class SessionManager {
       ...(primary?.plugin === undefined ? {} : { builtinPlugin: primary.plugin }),
       ...(primary?.label === undefined ? {} : { builtinPluginLabel: primary.label }),
       ...(groups.length === 0 ? {} : { builtinGroups: groups })
+    }
+  }
+
+  /**
+   * Mark plugin-contributed tools active on an agent for the current turn so
+   * the per-agent tool gate exempts them from `allowedTools` and omits them from
+   * the global host tool catalog.
+   */
+  trackTurnTools(entry: SessionEntry, names: readonly string[]): () => void {
+    if (names.length === 0) return () => {}
+    const agent = entry.handle.agent
+    let active = this.activeBuiltinTools.get(agent)
+    if (active === undefined) {
+      active = new Set<string>()
+      this.activeBuiltinTools.set(agent, active)
+    }
+    const added: string[] = []
+    for (const name of names) {
+      if (active.has(name)) continue
+      active.add(name)
+      added.push(name)
+    }
+    return () => {
+      for (const name of added) active.delete(name)
     }
   }
 
@@ -901,27 +977,89 @@ export class SessionManager {
 
   private cacheCatalog(): void {
     if (this.hostToolsCache === undefined) return
-    void writeCachedToolCatalog(this.toolCatalog())
+    void writeCachedToolCatalog(this.snapshotToolCatalog())
+  }
+
+  private knownBuiltinToolNames(): Set<string> {
+    const names = new Set<string>()
+    for (const group of this.builtinGroups.values()) {
+      for (const tool of group.tools) names.add(tool.name)
+    }
+    return names
+  }
+
+  private isBuiltinToolForAgent(agent: object, name: string): boolean {
+    return this.activeBuiltinTools.get(agent)?.has(name) === true
+  }
+
+  private recordHostTools(schemas: readonly RegisteredTool[], exclude?: ReadonlySet<string>): void {
+    const next: OneBotToolInfo[] = []
+    const seen = new Set<string>()
+    for (const schema of schemas) {
+      if (seen.has(schema.name) || exclude?.has(schema.name) === true) continue
+      seen.add(schema.name)
+      next.push({ name: schema.name, description: schema.description })
+    }
+    if (next.length === 0) return
+    const prev = this.hostToolsCache
+    if (
+      prev !== undefined &&
+      prev.length === next.length &&
+      prev.every((tool, i) => tool.name === next[i].name && tool.description === next[i].description)
+    ) {
+      return
+    }
+    this.hostToolsCache = next
+    this.cacheCatalog()
+  }
+
+  private refreshHostToolsFromGates(): void {
+    const merged = new Map<string, RegisteredTool>()
+    const builtinNames = this.knownBuiltinToolNames()
+    for (const agent of this.activeToolGateAgents) {
+      const gate = this.toolGates.get(agent)
+      if (gate?.source === undefined) continue
+      try {
+        for (const tool of gate.source.getAll(agent)) {
+          if (this.isBuiltinToolForAgent(agent, tool.name) || builtinNames.has(tool.name)) continue
+          if (!merged.has(tool.name)) merged.set(tool.name, tool)
+        }
+      } catch {
+        // Ignore a gate whose agent was torn down concurrently.
+      }
+    }
+    if (merged.size > 0) this.recordHostTools([...merged.values()])
   }
 
   /**
-   * Read the preset layer above one agent. The agent scope masks what it inherits,
-   * so the parent view is the unrestricted catalog the picker must show; the
-   * adapter's own scoped tool registrations are correctly absent from it.
+   * Read the tools offered to one agent. On DSH 0.3.0, the live root gate's
+   * source sees inherited globals AND own-layer injections (such as `cua_run_code`).
+   * On DSH 0.2.x (or before a gate is attached), fall back to reading the parent
+   * preset scope above the agent.
    */
   private captureToolCatalog(scopeCtx: Context | undefined): void {
     if (scopeCtx === undefined) return
     try {
       const scope = scopeOf(scopeCtx)
+      if (scope !== undefined) {
+        const gate = this.toolGates.get(scope)
+        if (gate?.source !== undefined) {
+          const builtinNames = this.knownBuiltinToolNames()
+          const excluded = new Set<string>(builtinNames)
+          const active = this.activeBuiltinTools.get(scope)
+          if (active !== undefined) {
+            for (const name of active) excluded.add(name)
+          }
+          const schemas = gate.source.getAll(scope)
+          this.recordHostTools(schemas, excluded)
+          return
+        }
+      }
       const parent = scope === undefined ? undefined : scopeParentOf(scope)
       if (parent === undefined) return
       const tools = scopeCtx.tools as {
-        getAll?: (
-          scope: typeof parent
-        ) => readonly { readonly name: string; readonly description: string }[]
-        schemas?: (
-          scope: typeof parent
-        ) => readonly { readonly name: string; readonly description: string }[]
+        getAll?: (scope: typeof parent) => readonly RegisteredTool[]
+        schemas?: (scope: typeof parent) => readonly RegisteredTool[]
       }
       // DSH 0.3.0 removed tools.schemas() in favor of tools.getAll(); keep the fallback for 0.2.x.
       const schemas =
@@ -931,29 +1069,103 @@ export class SessionManager {
             ? tools.schemas(parent)
             : []
       if (schemas.length === 0) return
-      this.hostToolsCache = schemas.map((schema) => ({
-        name: schema.name,
-        description: schema.description
-      }))
-      this.cacheCatalog()
+      this.recordHostTools(schemas)
     } catch {
       // A host without the scope layer keeps whatever catalog it reported before.
     }
   }
 
+  private bindGateController(agent: object, gate: AgentToolGate): void {
+    gate.attached = true
+    gate.isAllowed = (name) => {
+      if (this.isBuiltinToolForAgent(agent, name)) return true
+      return this.deps.source().allowedTools.includes(name)
+    }
+    gate.observe = (tools) => {
+      if (!gate.attached) return
+      const builtinNames = this.knownBuiltinToolNames()
+      const excluded = new Set<string>(builtinNames)
+      const active = this.activeBuiltinTools.get(agent)
+      if (active !== undefined) {
+        for (const name of active) excluded.add(name)
+      }
+      const filtered = tools.filter((tool) => !excluded.has(tool.name))
+      if (filtered.length > 0) this.recordHostTools(filtered)
+    }
+    this.activeToolGateAgents.add(agent)
+  }
+
   /**
-   * Mask the host globals this scope inherits. Unchecked means denied: the
-   * allowlist is always applied, and an empty one hides every global tool. Names
-   * the running host no longer registers are dropped instead of failing setup.
+   * Mask every non-pipeline tool this agent can see. Unchecked means denied:
+   * the allowlist is always applied, and an empty one hides every global tool.
    *
-   * A conversation a DSH surface opened is masked too: the same id is served by
-   * one Agent, so skipping it here would hand the chat every host tool the
-   * settings page left unchecked.
+   * On DSH 0.3.0, `tools.restrict()` only filters inherited layers and cannot
+   * hide tools injected into the agent's own scope (such as `dsh-cua`'s
+   * `cua_run_code`). Installing a per-agent root registry via `tools.setRoot()`
+   * filters the complete visible set (except active pipeline tools owned by the
+   * current turn) and reads `allowedTools` dynamically on every step.
+   *
+   * DSH 0.2.x hosts without `setRoot()` keep using `tools.restrict()`.
    */
   private applyToolRestriction(entry: SessionEntry, scopeCtx: Context | undefined): void {
     if (entry.restricted === true || scopeCtx === undefined) return
-    const tools = scopeCtx.tools
-    if (tools === undefined || typeof tools.restrict !== "function") return
+    const tools = scopeCtx.tools as
+      | (Context["tools"] & { setRoot?: (registry: RootToolRegistry) => () => void })
+      | undefined
+    if (tools === undefined) return
+    const agent = entry.handle.agent
+    if (typeof tools.setRoot === "function") {
+      try {
+        const existing = this.toolGates.get(agent)
+        if (existing !== undefined) {
+          this.bindGateController(agent, existing)
+          this.captureToolCatalog(scopeCtx)
+          entry.restricted = true
+          return
+        }
+        const gate: AgentToolGate = {
+          source: undefined,
+          isAllowed: () => true,
+          observe: () => {},
+          attached: false
+        }
+        this.bindGateController(agent, gate)
+        const registry: RootToolRegistry = {
+          include: (source) => {
+            gate.source = source
+            return () => {
+              if (gate.source === source) gate.source = undefined
+            }
+          },
+          get: (name, viewer) => {
+            const source = gate.source
+            if (source === undefined) return undefined
+            if (viewer === agent && !gate.isAllowed(name)) return undefined
+            return source.get(name, viewer)
+          },
+          getAll: (viewer) => {
+            const source = gate.source
+            if (source === undefined) return []
+            const all = source.getAll(viewer)
+            if (viewer !== agent) return all
+            gate.observe(all)
+            return all.filter((tool) => gate.isAllowed(tool.name))
+          }
+        }
+        tools.setRoot(registry)
+        this.toolGates.set(agent, gate)
+        this.captureToolCatalog(scopeCtx)
+        entry.restricted = true
+        return
+      } catch (error) {
+        this.activeToolGateAgents.delete(agent)
+        this.deps.warnVisible(
+          `onebot: tool root gate unavailable: ${error instanceof Error ? error.message : String(error)}`
+        )
+        // Fall through to restrict() as best-effort defense in depth.
+      }
+    }
+    if (typeof tools.restrict !== "function") return
     try {
       const known = new Set((this.hostToolsCache ?? []).map((tool) => tool.name))
       const allow = this.deps.source().allowedTools.filter((name) => known.has(name))

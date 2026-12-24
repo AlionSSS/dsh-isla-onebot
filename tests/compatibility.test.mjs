@@ -14,6 +14,8 @@ import { WebSocketServer } from "ws"
 // Exercise the published entry with the real 0.2.1 Loader, volatile config and forms.
 await test("DSH settings update reconnects transport and an existing session resumes", async (t) => {
   const home = await mkdtemp(join(tmpdir(), "dsh-isla-onebot-"))
+  const previousDshHome = process.env.DSH_HOME
+  process.env.DSH_HOME = home
   const ctx = new Context()
   const upstream = new WebSocketServer({ port: 0, host: "127.0.0.1" })
   const replacement = new WebSocketServer({ port: 0, host: "127.0.0.1" })
@@ -24,6 +26,8 @@ await test("DSH settings update reconnects transport and an existing session res
     replacement.close()
     http.closeAllConnections()
     await new Promise((resolve) => http.close(resolve))
+    if (previousDshHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previousDshHome
     await rm(home, { recursive: true, force: true })
   })
   await Promise.all([once(upstream, "listening"), once(replacement, "listening")])

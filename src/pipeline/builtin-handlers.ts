@@ -348,14 +348,23 @@ export function createAgentTerminalHandler(deps: BuiltinHandlerDeps): InboundHan
       // Host/plugin tools belong to this turn: register them for the request and
       // drop them with the turn so a later message cannot call into a closed turn.
       const disposers: Array<() => void> = []
+      let untrackTurnTools: (() => void) | undefined
       let turnActive = true
       if (ctx.prompt.toolGroups.length > 0 && entry.scope !== undefined) {
         try {
           const blocked = new Set(deps.source().disabledBuiltinTools)
+          const registeredNames: string[] = []
           for (const group of ctx.prompt.toolGroups) {
             for (const tool of group.tools) {
               // Plugins hand their tools to this adapter, so the settings page
               // can leave one out before it ever reaches the agent.
+              if (blocked.has(tool.name)) continue
+              registeredNames.push(tool.name)
+            }
+          }
+          untrackTurnTools = deps.sessionManager.trackTurnTools(entry, registeredNames)
+          for (const group of ctx.prompt.toolGroups) {
+            for (const tool of group.tools) {
               if (blocked.has(tool.name)) continue
               disposers.push(
                 entry.scope.tools.register({
@@ -374,6 +383,8 @@ export function createAgentTerminalHandler(deps: BuiltinHandlerDeps): InboundHan
           // A host that refuses late registrations must still answer the message.
           for (const dispose of disposers) dispose()
           disposers.length = 0
+          untrackTurnTools?.()
+          untrackTurnTools = undefined
           deps.ctx.logger.warn(
             `onebot: plugin tools unavailable: ${error instanceof Error ? error.message : String(error)}`
           )
@@ -404,6 +415,7 @@ export function createAgentTerminalHandler(deps: BuiltinHandlerDeps): InboundHan
         turnActive = false
         ctx.signal.removeEventListener("abort", cancel)
         for (const dispose of disposers) dispose()
+        untrackTurnTools?.()
       }
 
       if (ctx.prompt.ephemeralBlocks.length > 0) {
