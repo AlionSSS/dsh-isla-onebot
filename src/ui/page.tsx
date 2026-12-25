@@ -503,27 +503,42 @@ function OneBotSettingsPage(props: {
 
   const regularFields =
     activeGroup?.fields.filter((spec) => spec.kind !== "roles" && spec.kind !== "tools") ?? []
-  const elevatedDock = confirming || dirty.length > 0 || invalid.size > 0 || notice !== undefined
+  const showDock = confirming || dirty.length > 0 || invalid.size > 0 || notice !== undefined
+  const dockTone: "dirty" | "error" | "ok" =
+    notice?.tone === "error" || invalid.size > 0
+      ? "error"
+      : notice?.tone === "ok" && dirty.length === 0
+        ? "ok"
+        : "dirty"
+
+  React.useEffect(() => {
+    if (notice?.tone !== "ok") return undefined
+    const timer = setTimeout(() => setNotice(undefined), 3500)
+    return () => clearTimeout(timer)
+  }, [notice])
 
   return (
     <div ref={pageRef} style={styles.page}>
-      <div style={styles.headingRow}>
+      <header style={styles.headingRow}>
         <div style={styles.headingGroup}>
           <span style={styles.headingIcon}>
             <ui.IconLinkOutlineRegular size={20} />
           </span>
           <div style={styles.headingText}>
-            <h2 style={styles.heading}>{t("title")}</h2>
+            <h1 style={styles.heading}>{t("title")}</h1>
             <p style={styles.headingSub}>{t("subtitle")}</p>
           </div>
         </div>
-        <ui.Button variant="outline" onClick={() => setSessionsOpen(true)}>
-          <span style={styles.buttonContent}>
-            <IconChat size={14} />
-            <span>{t("sessionAdmin")}</span>
-          </span>
-        </ui.Button>
-      </div>
+        <button
+          type="button"
+          className="dsh-ob-accent-btn"
+          style={styles.headerActionBtn}
+          onClick={() => setSessionsOpen(true)}
+        >
+          <IconChat size={14} />
+          <span>{t("sessionAdmin")}</span>
+        </button>
+      </header>
 
       <StatusStrip state={status} t={t} />
 
@@ -554,9 +569,11 @@ function OneBotSettingsPage(props: {
 
       {view.status === "ready" && activeGroup !== undefined ? (
         <div
+          key={activeGroup.id}
           role="tabpanel"
           id={`onebot-tabpanel-${activeGroup.id}`}
           aria-labelledby={`onebot-tab-${activeGroup.id}`}
+          className="dsh-ob-panel-in"
           style={styles.tabPanel}
         >
           {activeGroup.id === "advanced" ? <p style={styles.tabHint}>{t("advancedHint")}</p> : null}
@@ -613,15 +630,34 @@ function OneBotSettingsPage(props: {
         />
       ) : null}
 
-      {view.status === "ready" ? (
-        <div ref={dockRef} style={styles.saveDock}>
+      {view.status === "ready" && showDock ? (
+        <div ref={dockRef} className="dsh-ob-dock-in" style={styles.saveDock}>
           {confirming ? (
             <div style={styles.confirm}>
-              <p style={styles.confirmTitle}>
-                <IconAlert size={15} />
-                <span>{t("confirmTitle")}</span>
-              </p>
-              <p style={styles.hint(false)}>{t("confirmBody")}</p>
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "flex-start",
+                  gap: 10,
+                  minWidth: 0,
+                  flex: 1
+                }}
+              >
+                <span
+                  style={{
+                    color: "var(--dsw-alias-state-warn-label)",
+                    display: "inline-flex",
+                    marginTop: 2,
+                    flexShrink: 0
+                  }}
+                >
+                  <IconAlert size={16} />
+                </span>
+                <span style={styles.rowText}>
+                  <span style={styles.confirmTitle}>{t("confirmTitle")}</span>
+                  <span style={styles.hint(false)}>{t("confirmBody")}</span>
+                </span>
+              </span>
               <div style={styles.confirmActions}>
                 <ui.Button variant="outline" onClick={() => setConfirming(false)}>
                   {t("confirmCancel")}
@@ -632,7 +668,7 @@ function OneBotSettingsPage(props: {
               </div>
             </div>
           ) : (
-            <div style={styles.saveBar(elevatedDock)}>
+            <div style={styles.saveBar(dockTone)}>
               {notice !== undefined ? (
                 <div style={styles.saveBarStatus}>
                   <span
@@ -672,32 +708,30 @@ function OneBotSettingsPage(props: {
                 </div>
               ) : (
                 <div style={styles.saveBarStatus}>
-                  {dirty.length > 0 ? <span style={styles.dirtyDot} /> : null}
-                  <p
-                    style={
-                      dirty.length > 0
-                        ? { ...styles.saveBarText, color: "var(--dsw-alias-label-primary)" }
-                        : { ...styles.saveBarText, color: "var(--dsw-alias-label-tertiary)" }
-                    }
-                  >
-                    {dirty.length > 0 ? t("unsaved", { count: dirty.length }) : t("noChanges")}
+                  <span style={styles.dirtyDot} />
+                  <p style={{ ...styles.saveBarText, color: "var(--dsw-alias-label-primary)" }}>
+                    {t("unsaved", { count: dirty.length })}
                   </p>
                 </div>
               )}
-              <ui.Button
-                variant="outline"
-                disabled={dirty.length === 0 || saving}
-                onClick={discard}
-              >
-                {t("discard")}
-              </ui.Button>
-              <ui.Button
-                variant="primary"
-                disabled={!editable || invalid.size > 0 || dirty.length === 0 || saving}
-                onClick={save}
-              >
-                {saving ? t("saving") : t("save")}
-              </ui.Button>
+              {dirty.length > 0 || invalid.size > 0 ? (
+                <>
+                  <ui.Button
+                    variant="outline"
+                    disabled={dirty.length === 0 || saving}
+                    onClick={discard}
+                  >
+                    {t("discard")}
+                  </ui.Button>
+                  <ui.Button
+                    variant="primary"
+                    disabled={!editable || invalid.size > 0 || dirty.length === 0 || saving}
+                    onClick={save}
+                  >
+                    {saving ? t("saving") : t("save")}
+                  </ui.Button>
+                </>
+              ) : null}
             </div>
           )}
         </div>

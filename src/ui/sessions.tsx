@@ -1,14 +1,12 @@
 import { React, ui } from "./runtime"
 import { IconAlert, IconChat, IconCheck, IconRefresh, IconUser, IconUsers } from "./icons"
-import { monoFont, styles } from "./styles"
+import { monoFont, styles, tokens } from "./styles"
 import type { SettingsController } from "./controller"
 import type {
   OneBotSessionAdminAction,
   OneBotSessionSummary,
   OneBotTranscriptItem
 } from "../conversation/session-admin"
-
-const border = "1px solid var(--dsw-alias-border-l2)"
 
 type ListState =
   | { readonly phase: "loading" }
@@ -39,8 +37,8 @@ const local = {
     display: "flex",
     alignItems: "center",
     gap: 8,
-    padding: "0 14px 6px",
-    borderBottom: border
+    padding: "0 16px",
+    borderBottom: tokens.borderSubtle
   } as const,
   tabList: {
     flex: 1,
@@ -52,10 +50,9 @@ const local = {
   notice: {
     margin: 0,
     padding: "9px 12px",
-    borderRadius: 8,
-    border,
-    background: "var(--dsw-alias-bg-layer-2)",
-    fontSize: 12,
+    borderRadius: tokens.radiusTile,
+    background: tokens.surfaceTile,
+    fontSize: 12.5,
     lineHeight: 1.5,
     display: "flex",
     alignItems: "center",
@@ -65,10 +62,11 @@ const local = {
     display: "flex",
     flexDirection: "column",
     gap: 9,
-    padding: "12px 14px",
-    border,
-    borderRadius: 10,
+    padding: "13px 14px",
+    border: tokens.border,
+    borderRadius: tokens.radiusCard,
     background: "var(--dsw-alias-bg-layer-2)",
+    boxShadow: tokens.cardShadow,
     fontSize: 12,
     color: "var(--dsw-alias-label-primary)"
   } as const,
@@ -80,11 +78,10 @@ const local = {
   } as const,
   kindIcon: {
     flex: "none",
-    width: 24,
-    height: 24,
+    width: 26,
+    height: 26,
     borderRadius: 7,
-    border,
-    background: "var(--dsw-alias-bg-base)",
+    background: tokens.surfaceTile,
     color: "var(--dsw-alias-label-secondary)",
     display: "inline-flex",
     alignItems: "center",
@@ -112,7 +109,7 @@ const local = {
     display: "flex",
     flexWrap: "wrap",
     gap: "2px 14px",
-    fontSize: 11,
+    fontSize: 11.5,
     fontVariantNumeric: "tabular-nums",
     color: "var(--dsw-alias-label-secondary)"
   } as const,
@@ -122,17 +119,18 @@ const local = {
       display: "inline-flex",
       alignItems: "center",
       gap: 5,
+      height: 20,
       fontSize: 11,
       fontWeight: 500,
-      lineHeight: "17px",
-      padding: "1px 8px",
+      lineHeight: 1,
+      padding: "0 8px",
       borderRadius: 999,
       border: live
-        ? "1px solid color-mix(in srgb, var(--dsw-alias-state-success-primary) 28%, transparent)"
-        : border,
+        ? "1px solid color-mix(in srgb, var(--dsw-alias-state-success-primary) 26%, transparent)"
+        : "1px solid transparent",
       background: live
-        ? "color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, transparent)"
-        : "var(--dsw-alias-bg-base)",
+        ? "color-mix(in srgb, var(--dsw-alias-state-success-primary) 11%, transparent)"
+        : tokens.surfaceTile,
       color: live ? "var(--dsw-alias-state-success-label)" : "var(--dsw-alias-label-tertiary)"
     }) as const,
   badgeDot: (live: boolean) =>
@@ -155,9 +153,10 @@ const local = {
   confirm: {
     marginTop: 8,
     padding: "12px 14px",
-    border: "1px solid var(--dsw-alias-state-warn-primary)",
-    borderRadius: 10,
-    background: "var(--dsw-alias-bg-layer-2)",
+    border: "1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 45%, transparent)",
+    borderRadius: tokens.radiusTile,
+    background:
+      "color-mix(in srgb, var(--dsw-alias-state-warn-primary) 7%, var(--dsw-alias-bg-layer-2))",
     display: "flex",
     flexDirection: "column",
     gap: 8
@@ -190,18 +189,18 @@ const local = {
     alignItems: "center",
     justifyContent: "center",
     padding: 24,
-    background: "rgba(0, 0, 0, 0.45)",
-    backdropFilter: "blur(2px)"
+    background: "rgba(0, 0, 0, 0.42)",
+    backdropFilter: "blur(3px)"
   } as const,
   dialog: {
     display: "flex",
     flexDirection: "column",
     width: "min(760px, 100%)",
     maxHeight: "85vh",
-    border,
-    borderRadius: 14,
+    border: tokens.border,
+    borderRadius: tokens.radiusDialog,
     background: "var(--dsw-alias-bg-layer-1)",
-    boxShadow: "0 20px 56px rgba(0, 0, 0, 0.32)",
+    boxShadow: "0 20px 56px color-mix(in srgb, #000 32%, transparent)",
     overflow: "hidden"
   } as const,
   dialogHeader: {
@@ -209,7 +208,7 @@ const local = {
     alignItems: "center",
     gap: 12,
     padding: "14px 18px",
-    borderBottom: border
+    borderBottom: tokens.borderSubtle
   } as const,
   dialogHeadText: {
     flex: 1,
@@ -275,9 +274,9 @@ const local = {
       fontSize: 10,
       fontWeight: 600,
       lineHeight: 1,
-      background: user ? "var(--dsw-alias-state-business-primary)" : "var(--dsw-alias-bg-layer-2)",
+      background: user ? "var(--dsw-alias-state-business-primary)" : tokens.surfaceTile,
       color: user ? "var(--dsw-alias-bg-base)" : "var(--dsw-alias-label-secondary)",
-      border: user ? "none" : border
+      border: "none"
     }) as const,
   bubbleWrap: (user: boolean) =>
     ({
@@ -308,7 +307,7 @@ const local = {
         : "var(--dsw-alias-bg-layer-2)",
       border: user
         ? "1px solid color-mix(in srgb, var(--dsw-alias-state-business-primary) 22%, transparent)"
-        : border,
+        : tokens.border,
       fontSize: 12.5,
       lineHeight: 1.65,
       color: "var(--dsw-alias-label-primary)",
@@ -585,12 +584,16 @@ export function SessionAdmin(props: {
               )
             })}
           </div>
-          <ui.Button variant="outline" disabled={busy} onClick={() => void refresh()}>
-            <span style={styles.buttonContent}>
-              <IconRefresh size={13} />
-              <span>{t("sessionRefresh")}</span>
-            </span>
-          </ui.Button>
+          <button
+            type="button"
+            className="dsh-ob-btn"
+            style={styles.toolbarBtn(busy)}
+            disabled={busy}
+            onClick={() => void refresh()}
+          >
+            <IconRefresh size={13} />
+            <span>{t("sessionRefresh")}</span>
+          </button>
         </div>
         <div
           id="onebot-session-panel"

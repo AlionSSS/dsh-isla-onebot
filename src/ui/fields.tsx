@@ -224,7 +224,7 @@ export function FieldRow(props: FieldRowProps) {
   // free text and lists need the width, so they keep the stacked layout.
   const inline =
     spec.kind === "enum" || spec.kind === "model" || spec.kind === "number" || spec.inline === true
-  const width = spec.kind === "number" ? 124 : 212
+  const width = spec.kind === "number" ? 120 : 220
   const secret = spec.secret === true
   const mono = MONO_KEYS.has(spec.key) || spec.kind === "number" || spec.kind === "lines" || secret
   let control: any
@@ -260,7 +260,7 @@ export function FieldRow(props: FieldRowProps) {
         value={String(props.value)}
         disabled={disabled}
         onChange={(event: any) => props.onChange(event.target.value)}
-        style={styles.input(invalid !== undefined, disabled, mono)}
+        style={styles.input(invalid !== undefined, disabled, mono, true)}
       />
     )
   } else {
@@ -281,8 +281,8 @@ export function FieldRow(props: FieldRowProps) {
           inline
             ? styles.controlInput(width, invalid !== undefined, disabled, mono)
             : {
-                ...styles.input(invalid !== undefined, disabled, mono),
-                ...(secret ? { paddingRight: 40 } : {})
+                ...styles.input(invalid !== undefined, disabled, mono, false),
+                ...(secret ? { paddingRight: 36 } : {})
               }
         }
       />
@@ -338,17 +338,7 @@ export function FieldRow(props: FieldRowProps) {
             <button
               type="button"
               className="dsh-ob-btn"
-              style={{
-                padding: "0 10px",
-                height: 32,
-                borderRadius: 8,
-                border: "1px solid var(--dsw-alias-border-l2)",
-                background: "var(--dsw-alias-bg-layer-1)",
-                color: "var(--dsw-alias-label-primary)",
-                fontSize: 12,
-                whiteSpace: "nowrap",
-                cursor: "pointer"
-              }}
+              style={styles.inlineBtn(false)}
               onClick={() => {
                 props.onChange(generateRandomToken())
                 setRevealed(true)

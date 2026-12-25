@@ -32,10 +32,14 @@ function duration(ms: number): string {
 /** A read-only telemetry cell in the status card. */
 function Cell(props: { label: string; value: any; mono?: boolean }) {
   return (
-    <span style={styles.statusCell}>
+    <span className="dsh-ob-tile" style={styles.statusCell}>
       <span style={styles.statusKey}>{props.label}</span>
       <span
-        style={props.mono ? { ...styles.statusValue, fontFamily: monoFont } : styles.statusValue}
+        style={
+          props.mono
+            ? { ...styles.statusValue, fontFamily: monoFont, fontSize: 13 }
+            : styles.statusValue
+        }
       >
         {props.value}
       </span>
